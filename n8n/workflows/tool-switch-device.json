@@ -1,0 +1,392 @@
+{
+  "name": "Tool – Switch Device",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "device"
+            },
+            {
+              "name": "action"
+            },
+            {
+              "name": "channel"
+            },
+            {
+              "name": "session_id"
+            },
+            {
+              "name": "user_message"
+            },
+            {
+              "name": "turn_id"
+            },
+            {
+              "name": "ui_confirmed"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "1fb3b60a-d252-4797-ae46-f9d906bdb672",
+      "name": "When called by the agent"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/request_switch",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_device: $json.device, p_action: $json.action, p_channel: $json.channel || 'unknown', p_session_id: $json.session_id ? String($json.session_id) : null, p_user_message: $json.user_message || '', p_turn_id: $json.turn_id ? String($json.turn_id) : null, p_ui_confirmed: $json.ui_confirmed === true || $json.ui_confirmed === 'true' }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "id": "f841f890-fa0b-43cd-abc1-4ca889ccbd3f",
+      "name": "Check request (Supabase)",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1aa2714c-0dbd-4d95-bb38-da020775f7a2",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "execute",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "f863d1ae-32c2-4b54-8830-5f4134b6f7a6",
+      "name": "Confirmed by user?"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.source }}",
+                    "rightValue": "shelly",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "52bcb256-c4ab-4063-8d1a-2cde7dea6e5e"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Shelly"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.source }}",
+                    "rightValue": "wiz",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "da17581d-0501-4b56-9552-bc33883535eb"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "WiZ"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.source }}",
+                    "rightValue": "govee",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "53be7f03-2c1b-47b7-9849-f41c006f3f2b"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Govee"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        660,
+        -60
+      ],
+      "id": "63983aa9-14a6-4dfa-b559-71ace3e42574",
+      "name": "Which device type?"
+    },
+    {
+      "parameters": {
+        "url": "=http://{{ $json.address }}/rpc/Switch.Set?id=0&on={{ $json.action === 'on' ? 'true' : 'false' }}",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -220
+      ],
+      "id": "d9747900-d077-4083-adc3-53301500e034",
+      "name": "Shelly Switch.Set",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Same UDP connection as the WiZ collector.\n// Newer WiZ firmware switches with setState, older firmware with setPilot: try both.\nconst dgram = require('dgram');\n\nfunction send(ip, payload, timeoutMs = 2500) {\n  return new Promise((resolve) => {\n    const socket = dgram.createSocket('udp4');\n    let done = false;\n    const finish = (value) => {\n      if (done) return;\n      done = true;\n      clearTimeout(timer);\n      try { socket.close(); } catch (e) {}\n      resolve(value);\n    };\n    const timer = setTimeout(() => finish(null), timeoutMs);\n    socket.on('message', (data) => {\n      try { finish(JSON.parse(data.toString())); } catch (e) { finish(null); }\n    });\n    socket.on('error', () => finish(null));\n    socket.send(Buffer.from(JSON.stringify(payload)), 38899, ip);\n  });\n}\n\nconst on = $json.action === 'on';\nconst tries = [];\nfor (const method of ['setState', 'setPilot']) {\n  const payload = { id: 1, method, params: { state: on } };\n  let res = await send($json.address, payload);\n  if (!res) res = await send($json.address, payload);   // UDP can drop a packet: one retry\n  tries.push({ method, response: res });\n  if (res && res.result && res.result.success === true) {\n    return { json: { ok: true, method, response: res } };\n  }\n}\nreturn { json: { ok: false, tries } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -60
+      ],
+      "id": "1eef4cb2-c2e3-4575-972e-b5ab1de5e8bc",
+      "name": "WiZ setPilot (UDP)"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openapi.api.govee.com/router/api/v1/device/control",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requestId: String($now.toMillis()), payload: { sku: $json.model, device: $json.address, capability: { type: 'devices.capabilities.on_off', instance: 'powerSwitch', value: $json.action === 'on' ? 1 : 0 } } }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        100
+      ],
+      "id": "b13c2a80-d851-421e-81b1-08472f9f290f",
+      "name": "Govee control (cloud)",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Govee-API-Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/finish_switch",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_audit_id: $('Check request (Supabase)').item.json.audit_id, p_ok: !$json.error && ($json.ok === true || $json.was_on !== undefined || $json.code === 200), p_details: $json.error ? { error: String($json.error.message || $json.error) } : $json }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        -60
+      ],
+      "id": "258b60c3-2339-4cf0-9316-d1c7b47035c2",
+      "name": "Log result (Supabase)",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        660,
+        200
+      ],
+      "id": "c1a31c5f-f3a5-4253-b5e1-aae867ea3017",
+      "name": "Not switched – return answer"
+    }
+  ],
+  "connections": {
+    "When called by the agent": {
+      "main": [
+        [
+          {
+            "node": "Check request (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check request (Supabase)": {
+      "main": [
+        [
+          {
+            "node": "Confirmed by user?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmed by user?": {
+      "main": [
+        [
+          {
+            "node": "Which device type?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not switched – return answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which device type?": {
+      "main": [
+        [
+          {
+            "node": "Shelly Switch.Set",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "WiZ setPilot (UDP)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Govee control (cloud)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shelly Switch.Set": {
+      "main": [
+        [
+          {
+            "node": "Log result (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WiZ setPilot (UDP)": {
+      "main": [
+        [
+          {
+            "node": "Log result (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Govee control (cloud)": {
+      "main": [
+        [
+          {
+            "node": "Log result (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

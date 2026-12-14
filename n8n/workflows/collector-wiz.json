@@ -1,0 +1,133 @@
+{
+  "name": "Collector – WiZ",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8f17d99e-7eaf-4650-b55c-b52f7c5dffc2",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "devices",
+        "returnAll": true,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "source",
+              "condition": "eq",
+              "keyValue": "wiz"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "d89567c1-9449-40b9-b5ed-448e97ccb679",
+      "name": "Get WiZ devices",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const dgram = require('dgram');\n\nfunction getPilot(ip, timeoutMs = 2000) {\n  return new Promise((resolve) => {\n    const socket = dgram.createSocket('udp4');\n    let done = false;\n    const finish = (value) => {\n      if (done) return;\n      done = true;\n      clearTimeout(timer);\n      try { socket.close(); } catch (e) {}\n      resolve(value);\n    };\n    const timer = setTimeout(() => finish(null), timeoutMs);\n    socket.on('message', (data) => {\n      try { finish(JSON.parse(data.toString())); } catch (e) { finish(null); }\n    });\n    socket.on('error', () => finish(null));\n    const msg = Buffer.from(JSON.stringify({ method: 'getPilot', params: {} }));\n    socket.send(msg, 38899, ip);\n  });\n}\n\nconst out = [];\nfor (const item of $input.all()) {\n  const d = item.json;\n  const res = await getPilot(d.address);\n  if (!res || !res.result) continue; // bulb unreachable: skip this round\n  const on = res.result.state === true;\n  const brightness = on ? (res.result.dimming ?? 100) : 0;\n  out.push({ json: {\n    ts: new Date().toISOString(),\n    device_id: d.id,\n    state: on ? 'on' : 'off',\n    power_w: on ? Math.round(d.rated_watts * brightness / 100 * 10) / 10 : 0,\n    energy_kwh: null,\n    brightness: brightness,\n    is_estimated: true\n  }});\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "be0dc8b9-02d1-40eb-8286-af5787d9904a",
+      "name": "Read WiZ bulbs (UDP)"
+    },
+    {
+      "parameters": {
+        "tableId": "readings",
+        "dataToSend": "autoMapInputData"
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        624,
+        0
+      ],
+      "id": "170708a5-6d39-4a78-8fc2-c510f03e9730",
+      "name": "Save reading",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get WiZ devices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get WiZ devices": {
+      "main": [
+        [
+          {
+            "node": "Read WiZ bulbs (UDP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read WiZ bulbs (UDP)": {
+      "main": [
+        [
+          {
+            "node": "Save reading",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "405d2cf9-e01a-4538-a94a-bf45ccbbbc1e",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "5ym3vL3tPYocoT9n",
+  "tags": []
+}

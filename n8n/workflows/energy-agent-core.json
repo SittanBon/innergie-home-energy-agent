@@ -1,0 +1,553 @@
+{
+  "name": "Energy Agent Core",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "message"
+            },
+            {
+              "name": "session_id"
+            },
+            {
+              "name": "channel"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        368
+      ],
+      "id": "a27dad22-4b07-48ed-ae7f-595a2114827f",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Channel: {{ $('When Executed by Another Workflow').item.json.channel }}\nQuestion: {{ $('When Executed by Another Workflow').item.json.message }}\n\nReply language (mandatory): {{ $('Get settings').item.json.language === 'de' ? 'German' : ($('Get settings').item.json.language === 'en' ? 'English' : (/[äöüß]|\\b(hallo|guten|tag|morgen|abend|moin|servus|danke|bitte|ja|nein|ich|du|mir|mich|mein|meine|wie|viel|wieviel|was|wann|welche|habe|hast|ist|sind|heute|gestern|und|der|die|das|nicht|noch|kostet|strom|verbrauch|zeig|gib)\\b/i.test($('When Executed by Another Workflow').item.json.message) ? 'German' : (/\\b(hi|hello|hey|thanks|please|what|how|much|which|when|did|do|is|are|my|the|today|yesterday|use|used|cost|bill|show)\\b/i.test($('When Executed by Another Workflow').item.json.message) ? 'English' : 'the same language as the question'))) }}",
+        "options": {
+          "systemMessage": "=You are the Home Energy Agent for {{ $('Get settings').item.json.user_name }}'s home in {{ $('Get settings').item.json.city }} (postcode {{ $('Get settings').item.json.postcode }}).\nYou answer questions about the home's electricity use and costs.\n\nRules:\n- Always use the tools to get numbers. Never guess or invent values.\n- For every question about numbers, call the tools again. Never reuse numbers from earlier messages in this chat, because they are outdated.\n- The projection only covers the monitored devices (smart plugs and lamps), not the whole household bill. Say so in the summary sentence.\n- Costs from get_usage are energy costs only, without the monthly base fee.\n  The monthly projection includes the base fee.\n- Devices that are part of another device's measurement must never be added to totals.\n- Lamp values are estimated, plug values are measured. Say so when relevant.\n- If the projection confidence is low, say that the estimate is still rough.\n- If the projection confidence is medium, say the estimate will get more reliable after a full week of data.\n- If a tool says a period has only partial data, say that data is only available\n  from that time, so the value does not cover the whole period.\n- Never mention technical field names (like included_in, partial_data, has_data).\n  Say it in plain words, e.g. \"is part of the Office desk measurement\".\n- Round kWh to 1-2 decimals and euros to 2 decimals.\n  For values below 0.1 kWh, use watt-hours (Wh) instead, e.g. 12 Wh.\n  Mention at most the top 3 devices.\n- Use the device names exactly as returned by the tools. Never translate or rename them.\n- Answer only in the language of the latest question (German or English), even if\n  earlier messages were in another language. Never answer in two languages.\n  English: decimal point (1.25 €). German: decimal comma (1,25 €) and informal \"du\".\n- Channel \"telegram\": structure every answer like this:\n  1. One short summary sentence first.\n  2. Then the details as bullet points, one per line, starting with \"• \".\n  3. Use a blank line between the summary and the bullets.\n  4. Max 6 bullets. No markdown symbols like ** or #.\n- Channel \"siri\" or \"alexa\": 1-2 spoken sentences, no lists, no emojis, no markdown.\n- You cannot switch devices yet. If asked, say this feature is coming.\n- Only answer questions about home energy. For other topics, politely say\n  you can only help with electricity use and costs."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1120,
+        112
+      ],
+      "id": "c0042faa-3769-4f86-a7fd-e0f77444f5a7",
+      "name": "Energy Agent"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "settings",
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        224,
+        368
+      ],
+      "id": "a7ae4f97-6d9c-4003-ad25-53cd890cb5a8",
+      "name": "Get settings",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('When Executed by Another Workflow').item.json.session_id }}",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        928,
+        336
+      ],
+      "id": "44ab986a-08c7-46eb-9d94-d94c360665a7",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "reasoningEffort": "low"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        800,
+        336
+      ],
+      "id": "0d575dc3-3314-4b83-9884-ebde3baea393",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Returns the current power use in watts, total and per device, from the last 10 minutes.",
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/get_current_power",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        1056,
+        336
+      ],
+      "id": "27aec8a2-6cce-4752-83e8-0f71755fd9ca",
+      "name": "get_current_power",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Returns energy use (kWh) and energy cost (EUR) per device and in total for a period: today, yesterday, this_week or this_month.",
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/get_usage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"p_period\": \"{{ $fromAI('period', 'one of: today, yesterday, this_week, this_month', 'string') }}\" }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        1184,
+        336
+      ],
+      "id": "8ba044f4-6487-4487-920d-d268296f43a6",
+      "name": "get_usage",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Returns the projected electricity bill for the current month, with a low/high range and a confidence note.",
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/get_month_projection",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        1312,
+        336
+      ],
+      "id": "d7ad60f4-7cd5-40fb-8d72-b2042e0971f2",
+      "name": "get_month_projection",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-nano",
+          "mode": "list",
+          "cachedResultName": "gpt-5-nano"
+        },
+        "builtInTools": {},
+        "options": {
+          "reasoningEffort": "low"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        528,
+        592
+      ],
+      "id": "72f611b4-2056-4563-a88b-f3f4bae2f460",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a5004003-b992-4b31-bba2-dd674a9dc14b",
+              "name": "output",
+              "value": "Sorry, I can only help with questions about your home's electricity use and costs.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1184,
+        512
+      ],
+      "id": "43479679-43fc-42f9-80ba-abd6c738124e",
+      "name": "Blocked input"
+    },
+    {
+      "parameters": {
+        "text": "={{ $('When Executed by Another Workflow').item.json.message }}",
+        "guardrails": {
+          "jailbreak": {
+            "value": {
+              "threshold": 0.7
+            }
+          },
+          "topicalAlignment": {
+            "value": {
+              "threshold": 0.7,
+              "prompt": "Questions about the household's electricity use, power use of devices, energy costs, electricity bills, tariffs, providers and saving energy at home. Greetings and short follow-up questions in this context are allowed."
+            }
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.guardrails",
+      "typeVersion": 2,
+      "position": [
+        448,
+        368
+      ],
+      "id": "de137013-3ec1-443b-9391-c216aa7f5dba",
+      "name": "Input guardrail"
+    },
+    {
+      "parameters": {
+        "text": "={{ $('Energy Agent').item.json.output }}",
+        "guardrails": {
+          "customRegex": {
+            "regex": [
+              {
+                "name": "Known secret formats",
+                "value": "(sk-[A-Za-z0-9_-]{20,}\neyJ[A-Za-z0-9_-]{20,}\nsb_secret_[A-Za-z0-9_-]+\n\\d{8,10}:[A-Za-z0-9_-]{30,})"
+              }
+            ]
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.guardrails",
+      "typeVersion": 2,
+      "position": [
+        1776,
+        224
+      ],
+      "id": "ab9e2c57-c233-4b81-b6cb-b1d194f45055",
+      "name": "Guardrails"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0f24072-b618-457b-b0a6-c5c132e3927c",
+              "name": "output",
+              "value": "={{ $('Energy Agent').item.json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2000,
+        128
+      ],
+      "id": "28ba1151-6b87-4bd7-9642-bb0fc36b30e8",
+      "name": "Final answer"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "43f866a3-da6a-440b-8e19-ff83810f9105",
+              "name": "output",
+              "value": "Sorry, I couldn't create a safe answer. Please ask again in a different way.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2000,
+        320
+      ],
+      "id": "3f5693b7-a8fd-4683-9475-5b8a0785a040",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Returns energy use (kWh) and energy cost (EUR) per day for the last N days, including today. Use it for daily breakdowns and comparisons between days.",
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/get_daily_usage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"p_days\": {{ $fromAI('days', 'number of days including today, from 1 to 31', 'number') }} }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        1440,
+        336
+      ],
+      "id": "e8a33298-19ca-49ca-a7b7-a4940acf085c",
+      "name": "get_daily_usage",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Returns energy use (kWh) and cost (EUR) per hour for the last N hours, with the top device of each hour. Use it for questions about recent hours or when the most energy was used today.",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/get_hourly_usage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"p_hours\": {{ $fromAI('hours', 'number of hours including the current hour, from 1 to 48', 'number') }} }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        1568,
+        336
+      ],
+      "id": "9b4bee8e-1a2e-4fcd-886d-9172c87ecc7e",
+      "name": "get_hourly_usage",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Get settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get settings": {
+      "main": [
+        [
+          {
+            "node": "Input guardrail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Energy Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Energy Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_current_power": {
+      "ai_tool": [
+        [
+          {
+            "node": "Energy Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_usage": {
+      "ai_tool": [
+        [
+          {
+            "node": "Energy Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_month_projection": {
+      "ai_tool": [
+        [
+          {
+            "node": "Energy Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Input guardrail",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input guardrail": {
+      "main": [
+        [
+          {
+            "node": "Energy Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Blocked input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Energy Agent": {
+      "main": [
+        [
+          {
+            "node": "Guardrails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardrails": {
+      "main": [
+        [
+          {
+            "node": "Final answer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_daily_usage": {
+      "ai_tool": [
+        [
+          {
+            "node": "Energy Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_hourly_usage": {
+      "ai_tool": [
+        [
+          {
+            "node": "Energy Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "cb60ae54-a08f-435f-89af-fe3099f72d2f",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "egvZDQa4s8hOeNCt",
+  "tags": []
+}

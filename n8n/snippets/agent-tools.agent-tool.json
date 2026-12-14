@@ -1,0 +1,83 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "toolDescription": "Returns the green-power forecast for the next 24 hours for the user's postcode (GrünstromIndex): the best 2-hour window with the most renewable power and least CO2, and whether right now is green, yellow or red. Use it for questions like when to run the washing machine, dishwasher or other big devices.",
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/green_hours",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8a7bf231-720f-4700-a8f3-3d434079c949",
+      "name": "get_green_hours",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Returns how much energy and money the user's automations have already saved (kWh, EUR, number of automatic switch-offs, per device, since when) and how it is calculated. Use it for questions about savings or what INNERGIE achieved.",
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/savings_summary",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "id": "07aad654-b085-4003-9db7-0a9e86bd11e1",
+      "name": "get_savings",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Returns how much of the household's yearly electricity the monitored devices cover (percent and kWh per year). Use it when the user asks how complete the numbers are or how much of the bill is monitored.",
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/energy_coverage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "cfa4970f-382c-4a97-b7db-8d7ddabec4f9",
+      "name": "get_coverage",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "connections": {}
+}

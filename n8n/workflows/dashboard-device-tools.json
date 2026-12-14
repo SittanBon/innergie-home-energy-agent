@@ -1,0 +1,781 @@
+{
+  "name": "Dashboard – Device Tools",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "energy-devices",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://energy.haus08.com,http://localhost:5500"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f3df2020-7b58-4061-8718-44d1bf26e74f",
+      "name": "Device tools request",
+      "webhookId": "858e3f79-6ad4-4a97-a8dd-9bfda684644d"
+    },
+    {
+      "parameters": {
+        "url": "https://YOUR-PROJECT-REF.supabase.co/auth/v1/user",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $json.headers.authorization || 'none' }}"
+            },
+            {
+              "name": "apikey",
+              "value": "YOUR_SUPABASE_PUBLISHABLE_KEY"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "id": "ad0ff4dd-06e7-4c64-b572-50e25584a6b1",
+      "name": "Verify login (Supabase)",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9a4dd60c-cc83-4756-8b4d-5adde1479857",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "35977000-2866-4075-874d-124357beba34",
+      "name": "Logged in?"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"status\":\"unauthorized\",\"message\":\"Please log in again.\"}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        200
+      ],
+      "id": "5d1a67cf-911e-4aaf-ab60-7002be58bec6",
+      "name": "Not logged in (401)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Checks the request before anything touches the network\nconst b = $('Device tools request').first().json.body || {};\nconst action = String(b.action || '');\nconst type = String(b.type || '').toLowerCase();\nconst address = String(b.address || '').trim();\nconst ipOk = (ip) => {\n  const m = ip.match(/^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$/);\n  if (!m) return false;\n  const o = m.slice(1).map(Number);\n  if (o.some((x) => x > 255)) return false;\n  return o[0] === 10 || (o[0] === 192 && o[1] === 168) || (o[0] === 172 && o[1] >= 16 && o[1] <= 31);\n};\nlet message = '';\nif (!['govee_list', 'test', 'add'].includes(action)) message = 'Unknown action.';\nelse if (action !== 'govee_list') {\n  if (!['shelly', 'wiz', 'govee'].includes(type)) message = 'Choose a Shelly plug, a WiZ bulb or a Govee lamp.';\n  else if (type !== 'govee' && !ipOk(address)) message = \"Use the device's address in your home network, e.g. 192.168.1.155.\";\n  else if (type === 'govee' && (!/^([0-9A-Fa-f]{2}:){5,7}[0-9A-Fa-f]{2}$/.test(address) || !b.model)) message = 'Pick the Govee lamp from the list.';\n}\nconst watts = Number(b.rated_watts);\nreturn [{ json: {\n  valid: !message, message, action, type, address,\n  model: b.model ? String(b.model) : null,\n  name: String(b.name || '').trim(),\n  aliases: Array.isArray(b.aliases) ? b.aliases.map(String).slice(0, 10) : [],\n  rated_watts: Number.isFinite(watts) && watts > 0 ? watts : null,\n  part_of: b.part_of ? String(b.part_of) : null,\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "8a1953bb-731e-4877-b85e-f7cfb038e34b",
+      "name": "Check input"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "28cfb110-fc4b-4fed-963f-c2a44969980b",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "id": "d43205a7-ae0c-406d-a4ba-a340687a0442",
+      "name": "Input OK?"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'error', message: $json.message }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        200
+      ],
+      "id": "11b16495-da14-4c1a-89a6-3c737eb368b5",
+      "name": "Invalid input (400)"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "govee_list",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "b373d4a0-6b53-42e1-96c1-9b40a99a16e1"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Govee list"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "test",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "ed6b8778-4c63-4bba-87b7-28833eeb98b5"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Test"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "add",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "65e61490-f28a-4881-885f-dbc20ccb8f8a"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Add"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1100,
+        -20
+      ],
+      "id": "de7756b7-7518-4a4b-90db-59e2f1dcd974",
+      "name": "Which action?"
+    },
+    {
+      "parameters": {
+        "url": "https://openapi.api.govee.com/router/api/v1/user/devices",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        -260
+      ],
+      "id": "d0ef34b1-441c-4b7f-bd39-f6bbaaad7c86",
+      "name": "Govee: my lamps",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Govee-API-Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Your Govee lamps, for the dropdown in the dashboard\nconst r = $input.first().json;\nif (r.error || r.code !== 200) return [{ json: { status: 'error', message: 'Could not load your Govee lamps. Try again in a minute.' } }];\nconst lamps = (r.data || []).map((d) => ({ device: d.device, model: d.sku, name: d.deviceName || d.sku }));\nreturn [{ json: { status: 'ok', lamps } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        -260
+      ],
+      "id": "90a7a3b4-7072-404e-8ed6-4d018376bf8d",
+      "name": "Format Govee list"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1780,
+        -260
+      ],
+      "id": "a675b354-6931-41e3-9b50-17d62548877e",
+      "name": "Send Govee list"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "rightValue": "shelly",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "8c2064d7-b830-463f-b423-275b52f69edc"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Shelly"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "rightValue": "wiz",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "8a0a0c0a-9579-4930-95b4-9b48a85c2795"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "WiZ"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.type }}",
+                    "rightValue": "govee",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "b4ea7ae4-65da-4617-87fd-ee336c3b6400"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Govee"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1340,
+        20
+      ],
+      "id": "c064048e-7cea-4542-bfec-98f67c55f9a1",
+      "name": "Which device type?"
+    },
+    {
+      "parameters": {
+        "url": "=http://{{ $json.address }}/rpc/Switch.GetStatus?id=0",
+        "options": {
+          "timeout": 4000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        -100
+      ],
+      "id": "6645c814-e4fa-4a9e-90e4-9ab84710162d",
+      "name": "Read Shelly",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Same UDP request as the WiZ collector\nconst dgram = require('dgram');\nfunction send(ip, payload, timeoutMs = 2500) {\n  return new Promise((resolve) => {\n    const socket = dgram.createSocket('udp4');\n    let done = false;\n    const finish = (value) => {\n      if (done) return;\n      done = true;\n      clearTimeout(timer);\n      try { socket.close(); } catch (e) {}\n      resolve(value);\n    };\n    const timer = setTimeout(() => finish(null), timeoutMs);\n    socket.on('message', (data) => {\n      try { finish(JSON.parse(data.toString())); } catch (e) { finish(null); }\n    });\n    socket.on('error', () => finish(null));\n    socket.send(Buffer.from(JSON.stringify(payload)), 38899, ip);\n  });\n}\nconst msg = { method: 'getPilot', params: {} };\nlet res = await send($json.address, msg);\nif (!res) res = await send($json.address, msg);\nreturn { json: { wiz: res } };",
+        "mode": "runOnceForEachItem"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        20
+      ],
+      "id": "025e9e20-84b0-4a45-88e0-f5e487352436",
+      "name": "Read WiZ (UDP)"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openapi.api.govee.com/router/api/v1/device/state",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requestId: String($now.toMillis()), payload: { sku: $json.model, device: $json.address } }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        140
+      ],
+      "id": "be613e03-82e6-4ea2-9874-e2aa90c29c72",
+      "name": "Read Govee",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Govee-API-Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// One answer for all device types: did the test reading work, and what does the device show?\nconst i = $('Check input').first().json;\nconst r = $input.first().json;\nlet ok = false, state = null, power = null, estimated = false, message = '';\nif (i.type === 'shelly') {\n  if (!r.error && typeof r.apower === 'number') { ok = true; state = r.output ? 'on' : 'off'; power = r.apower; }\n  else message = `No answer from a Shelly plug at ${i.address}. Check the address in the Shelly app and that the plug is on your Wi-Fi.`;\n} else if (i.type === 'wiz') {\n  const p = r.wiz && r.wiz.result;\n  if (p) {\n    ok = true; estimated = true; state = p.state ? 'on' : 'off';\n    power = p.state && i.rated_watts ? Math.round(i.rated_watts * (p.dimming ?? 100) / 100 * 10) / 10 : 0;\n  } else message = `No answer from a WiZ bulb at ${i.address}. Check the address, the wall switch, and that local communication is allowed in the WiZ app.`;\n} else if (i.type === 'govee') {\n  const caps = (r.payload && r.payload.capabilities) || [];\n  const get = (n) => { const c = caps.find((x) => x.instance === n); return c && c.state ? c.state.value : undefined; };\n  if (r.error || r.code !== 200) message = 'Govee did not answer for this lamp. Try again in a minute.';\n  else if (get('online') === false) message = 'Govee says this lamp is offline. Is its wall switch on?';\n  else {\n    ok = true; estimated = true; state = get('powerSwitch') === 1 ? 'on' : 'off';\n    power = state === 'on' && i.rated_watts ? Math.round(i.rated_watts * (get('brightness') ?? 100) / 100 * 10) / 10 : 0;\n  }\n}\nif (ok) message = `Connected: the device is ${state}` + (power !== null ? `, ${power} W${estimated ? ' (estimated)' : ''}` : '') + '.';\nreturn [{ json: { ...i, ok, status: ok ? 'tested' : 'error', message, reading: ok ? { state, power_w: power, estimated } : null } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        20
+      ],
+      "id": "0330925a-5b76-44ee-8dda-c042cbb7a3aa",
+      "name": "Build test result"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "28194485-0b01-4be1-8883-60e4081d18a1",
+              "leftValue": "={{ $json.action === 'add' && $json.ok === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2000,
+        20
+      ],
+      "id": "76dbe983-257f-4e9f-8d99-b1a5cfc9593f",
+      "name": "Save it? (add + test OK)"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/add_device",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_type: $json.type, p_name: $json.name, p_address: $json.address, p_model: $json.model, p_rated_watts: $json.rated_watts, p_part_of: $json.part_of, p_aliases: $json.aliases }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2220,
+        -80
+      ],
+      "id": "d9f59066-96c3-4f5f-b923-cb901425be01",
+      "name": "Save device (Supabase)",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify(Object.assign({}, $json, { reading: $('Build test result').first().json.reading })) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2440,
+        -80
+      ],
+      "id": "ff36b261-499a-4382-a79e-097261edbb08",
+      "name": "Send saved result"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: $json.status, ok: $json.ok, message: $json.message, reading: $json.reading }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2220,
+        120
+      ],
+      "id": "918a7672-c301-4809-b599-bcb0be368213",
+      "name": "Send test result"
+    }
+  ],
+  "connections": {
+    "Device tools request": {
+      "main": [
+        [
+          {
+            "node": "Verify login (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify login (Supabase)": {
+      "main": [
+        [
+          {
+            "node": "Logged in?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Logged in?": {
+      "main": [
+        [
+          {
+            "node": "Check input",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not logged in (401)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check input": {
+      "main": [
+        [
+          {
+            "node": "Input OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input OK?": {
+      "main": [
+        [
+          {
+            "node": "Which action?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid input (400)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which action?": {
+      "main": [
+        [
+          {
+            "node": "Govee: my lamps",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Which device type?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Which device type?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Govee: my lamps": {
+      "main": [
+        [
+          {
+            "node": "Format Govee list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Govee list": {
+      "main": [
+        [
+          {
+            "node": "Send Govee list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which device type?": {
+      "main": [
+        [
+          {
+            "node": "Read Shelly",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read WiZ (UDP)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read Govee",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Shelly": {
+      "main": [
+        [
+          {
+            "node": "Build test result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read WiZ (UDP)": {
+      "main": [
+        [
+          {
+            "node": "Build test result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Govee": {
+      "main": [
+        [
+          {
+            "node": "Build test result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build test result": {
+      "main": [
+        [
+          {
+            "node": "Save it? (add + test OK)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save it? (add + test OK)": {
+      "main": [
+        [
+          {
+            "node": "Save device (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send test result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save device (Supabase)": {
+      "main": [
+        [
+          {
+            "node": "Send saved result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

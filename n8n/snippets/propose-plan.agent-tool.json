@@ -1,0 +1,31 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "toolDescription": "Proposes a plan to run a shiftable device (for example a charger or washing machine) for a given time at the greenest hours before a deadline, within the home's power limit. It only PROPOSES: it never approves, starts or switches anything. The user approves the plan on the dashboard. Use it when the user wants a device to run for some time, e.g. 'charge my laptop for 2 hours before 7'. Returns message_en / message_de, or a reason if the device cannot be planned.",
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/plan_run",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"p_device\": \"{{ $fromAI('device', 'the device name as the user said it', 'string') }}\", \"p_duration_min\": {{ $fromAI('duration_min', 'how long the device must run, in minutes (10 to 720)', 'number') }}, \"p_deadline\": \"{{ $fromAI('deadline', 'when it must be done, ISO 8601 with time zone, e.g. 2026-12-11T07:00:00+01:00. If the user gave no deadline, use 24 hours from now.', 'string') }}\", \"p_channel\": \"agent\" }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "20f25306-9c71-4df5-8807-73524766f0a8",
+      "name": "propose_plan",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "connections": {}
+}

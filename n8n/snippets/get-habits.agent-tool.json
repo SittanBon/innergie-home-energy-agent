@@ -1,0 +1,31 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "toolDescription": "Returns what INNERGIE has learned from the user's behaviour: learning status (X of 14 days), per device the hours it is usually in use on weekdays and weekends and its idle level, a weekday-aware plan for this month (kWh and EUR per device, energy cost only), and habit-based automation suggestions with saving and confidence. Optional: one device name. Use it for questions about habits, routines, when a device is used, how the month will end per device, or what INNERGIE suggests. Suggestions are only set up when the user clicks 'Set it up' on the dashboard: never claim one is active.",
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/get_habits",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"p_device\": \"{{ $fromAI('device', 'optional: one device name, or empty for all devices', 'string') }}\" }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "3712b0cd-f1aa-4813-b796-3ab176be3eb8",
+      "name": "get_habits",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "connections": {}
+}

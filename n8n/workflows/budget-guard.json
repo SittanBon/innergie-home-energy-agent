@@ -1,0 +1,147 @@
+{
+  "name": "Budget guard",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "222c63ef-f777-4061-ab9a-bc9521697275",
+      "name": "Every hour"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/check_budget",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "id": "6b462081-7945-4909-a7f7-f17cf2ddaed9",
+      "name": "Check budget (Supabase)",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b8be6c68-721c-410a-bd2e-2ba82db4dc1a",
+              "leftValue": "={{ $json.send === true && !!$json.chat_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "e5ba8b02-7829-48a5-907c-bf660cfa494a",
+      "name": "Warning due?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        -20
+      ],
+      "id": "ccbd217d-46d3-435f-b8ef-bbc929e2634a",
+      "name": "Telegram warning",
+      "credentials": {
+        "telegramApi": {
+          "name": "HomeEnergyAgent bot"
+        }
+      },
+      "webhookId": "05183c8b-552e-4fb0-aa1f-8fbc202959d3"
+    }
+  ],
+  "connections": {
+    "Every hour": {
+      "main": [
+        [
+          {
+            "node": "Check budget (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check budget (Supabase)": {
+      "main": [
+        [
+          {
+            "node": "Warning due?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Warning due?": {
+      "main": [
+        [
+          {
+            "node": "Telegram warning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

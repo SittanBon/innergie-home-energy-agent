@@ -1,0 +1,2834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="brand/innergie-symbol.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<title>innergie · AI energy agent for your home</title>
+<meta name="description" content="innergie – an AI energy agent for your home: it monitors every plug, explains your costs, learns your habits and automates safely.">
+<meta property="og:title" content="innergie · AI energy agent for your home">
+<meta property="og:description" content="It monitors every plug, explains your costs, learns your habits and automates safely.">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<style>
+  /* ---------- INNERGIE light (warm brand palette) ---------- */
+  :root {
+    color-scheme: light;
+    --page: #F3EEE5; --card: #FFFFFF; --ivory: #F7F1E7;
+    --charcoal: #292A27; --ink-2: #66635C;
+    --clay: #914526; --terracotta: #BD693E; --sage: #647556; --sage-ink: #4C5A41;
+    --bg: var(--page); --surface-1: var(--card); --surface-2: #F6F2EB;
+    --border: rgba(41, 42, 39, .10);
+    --text-primary: var(--charcoal); --text-secondary: var(--ink-2);
+    --series-1: var(--clay); --series-1-soft: #E2C1B0;
+    --grid: #EEE8DE;
+    --good: var(--sage-ink); --warn: #8A5A00; --critical: #B3261E;
+    --radius: 22px;
+    --shadow: 0 1px 2px rgba(41,42,39,.04), 0 8px 24px rgba(41,42,39,.06);
+    --shadow-hover: 0 2px 4px rgba(41,42,39,.05), 0 18px 40px rgba(41,42,39,.11);
+    --ease: cubic-bezier(.2, .7, .2, 1);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text-primary);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+  .hidden { display: none !important; }
+  .muted { color: var(--text-secondary); }
+  .small { font-size: 13px; }
+  h1, h2, h3 { margin: 0; font-weight: 600; }
+  h2 { font-size: 16px; }
+  button, input, select {
+    font: inherit; color: inherit;
+  }
+  input, select {
+    width: 100%; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface-1);
+  }
+  input:focus, select:focus { outline: 2px solid var(--series-1); outline-offset: 1px; }
+  label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+  .btn {
+    padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface-1); cursor: pointer;
+  }
+  .btn.primary { background: var(--series-1); color: #fff; border-color: var(--series-1); }
+  .btn:disabled { opacity: .55; cursor: default; }
+
+  /* ---------- Layout ---------- */
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 20px; background: var(--surface-1); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 5;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand small { color: var(--text-secondary); font-size: 12px; letter-spacing: .04em; }
+  nav { display: flex; gap: 4px; }
+  nav button {
+    border: 0; background: none; padding: 8px 12px; border-radius: 8px; cursor: pointer;
+    color: var(--text-secondary);
+  }
+  nav button.active { background: var(--bg); color: var(--text-primary); font-weight: 600; }
+  .user { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-secondary); }
+  main { max-width: 1120px; margin: 0 auto; padding: 20px; }
+  .grid { display: grid; gap: 16px; }
+  .kpis { grid-template-columns: repeat(4, 1fr); }
+  .two { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 900px) { .kpis { grid-template-columns: 1fr 1fr; } .two { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) {
+    .kpis { grid-template-columns: 1fr; }
+    header { flex-wrap: wrap; }
+    .user span { display: none; }
+  }
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px;
+  }
+  .card + .card, .grid + .grid, .grid + .card, .card + .grid { margin-top: 16px; }
+  .grid > .card { margin-top: 0; min-width: 0; }
+  .kpi .label { font-size: 13px; color: var(--text-secondary); }
+  .kpi .value { font-size: 30px; font-weight: 650; letter-spacing: -.02em; margin: 4px 0 2px; }
+  .kpi .sub { font-size: 13px; color: var(--text-secondary); }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 12px; }
+  .chart-box { position: relative; height: 240px; }
+  .tag {
+    display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--text-secondary); margin-left: 6px; white-space: nowrap;
+  }
+  .status { font-size: 13px; margin-top: 6px; }
+  .status.good { color: var(--good); }
+  .status.warn { color: var(--warn); }
+  .status.critical { color: var(--critical); }
+  .meter { height: 6px; border-radius: 3px; background: var(--grid); margin-top: 8px; overflow: hidden; }
+  .meter > div { height: 100%; border-radius: 3px; background: var(--series-1); }
+
+  /* device rows */
+  .dev { display: grid; grid-template-columns: 1fr auto 46px; align-items: center; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+  .dev .slot { display: flex; justify-content: flex-end; }
+  .dev:first-child { border-top: 0; }
+  .dev .name { font-weight: 500; }
+  .dev .watts { font-variant-numeric: tabular-nums; text-align: right; }
+  .dev .bar { grid-column: 1 / -1; margin-top: 4px; height: 6px; border-radius: 3px; background: var(--grid); overflow: hidden; }
+  .dev .bar > div { height: 100%; border-radius: 3px; background: var(--series-1); }
+  .dev.child .bar > div { background: var(--series-1-soft); }
+
+  /* on/off switch */
+  .switch { position: relative; display: inline-block; width: 42px; height: 24px; flex: none; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+  .switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--grid); border: 1px solid var(--border); transition: background .2s; }
+  .switch span::before { content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.35); transition: transform .2s; }
+  .switch input:checked + span { background: var(--series-1); border-color: var(--series-1); }
+  .switch input:checked + span::before { transform: translateX(18px); }
+  .switch input:disabled { cursor: default; }
+  .switch input:disabled + span { opacity: .5; }
+  .switch input:focus-visible + span { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  input.num { width: 72px; padding: 6px 8px; text-align: right; }
+  input.name-input { display: block; width: 100%; max-width: 300px; padding: 6px 8px; font-weight: 500; }
+  input.alias-input { display: block; width: 100%; max-width: 300px; padding: 4px 8px; font-size: 13px; margin-top: 6px; }
+  #devices-table table { min-width: 800px; }
+  .btn.small { padding: 6px 10px; font-size: 13px; }
+  .btn.link { border: 0; background: none; color: var(--text-secondary); padding: 6px 4px; text-decoration: underline; }
+  .add-form { border: 1px dashed var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .add-form .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  .test-result { font-size: 14px; margin-top: 10px; }
+  .test-result.ok { color: var(--good); }
+  .test-result.bad { color: var(--critical); }
+  .rule { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+  .rule:first-child { border-top: 0; }
+  .rule .what { font-weight: 500; }
+  .rule .meta { grid-column: 1 / -1; font-size: 13px; color: var(--text-secondary); }
+  .rule .meta .bad { color: var(--critical); }
+  .rule .meta .good { color: var(--good); }
+  .toggles { display: flex; gap: 22px; flex-wrap: wrap; margin-bottom: 12px; font-size: 14px; }
+  .toggles label { display: flex; gap: 10px; align-items: center; color: var(--text-primary); font-size: 14px; margin: 0; }
+  .days { display: flex; gap: 6px; flex-wrap: wrap; }
+  .days label { display: flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; margin: 0; color: var(--text-primary); font-size: 13px; cursor: pointer; }
+  .days input { width: auto; margin: 0; }
+  .act { display: grid; grid-template-columns: 92px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); font-size: 14px; }
+  .act:first-child { border-top: 0; }
+  .act .when { color: var(--text-secondary); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .act .by { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); margin-right: 6px; }
+  .act.bad .txt { color: var(--critical); }
+  .act.muted .txt { color: var(--text-secondary); }
+  .alert-box { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; border: 1px solid var(--warn);
+               border-left-width: 4px; border-radius: 0; background: var(--surface-1); padding: 14px 16px; margin-bottom: 16px; }
+  .alert-box.critical { border-color: var(--critical); }
+  .alert-box .msg { white-space: pre-line; font-size: 14px; }
+  .alert-box .msg strong { display: block; margin-bottom: 2px; }
+  .insight .top-title { font-size: 20px; font-weight: 650; margin: 2px 0 6px; }
+  .insight .top-text { font-size: 15px; max-width: 760px; }
+  .insight .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .insight .saving { font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--good); color: var(--good); }
+  .insight ul { margin: 14px 0 0; padding: 12px 0 0 18px; border-top: 1px solid var(--border); font-size: 14px; }
+  .insight li { margin: 4px 0; }
+  .chat-fab { position: fixed; right: 20px; bottom: 20px; z-index: 40; border-radius: 999px; padding: 12px 18px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.18); font-weight: 600; }
+  .chat { position: fixed; right: 20px; bottom: 20px; z-index: 41; width: min(380px, calc(100vw - 24px));
+    height: min(560px, calc(100vh - 40px)); display: flex; flex-direction: column; background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.25); overflow: hidden; }
+  .chat-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  .chat-log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .bubble { max-width: 85%; padding: 9px 12px; border-radius: 14px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .bubble.me { align-self: flex-end; background: var(--series-1); color: #fff; border-bottom-right-radius: 4px; }
+  .bubble.bot { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .bubble.wait { color: var(--text-secondary); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 10px; }
+  .chips button { font-size: 12px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--text-primary); cursor: pointer; }
+  .chat-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--border); }
+  .chat-form input { flex: 1; }
+  .bell { position: relative; }
+  .bell .badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+    background: var(--critical); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+  .bell-panel { position: absolute; right: 20px; top: 60px; z-index: 45; width: min(380px, calc(100vw - 24px)); max-height: 70vh; overflow-y: auto;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.25); padding: 8px 0; }
+  .bell-panel .head { display: flex; justify-content: space-between; align-items: center; padding: 6px 14px 10px; border-bottom: 1px solid var(--border); }
+  .note { padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 14px; color: var(--text-primary); }
+  .note:last-child { border-bottom: 0; }
+  .note .t { font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .note .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--warn); flex: none; }
+  .note.critical .dot { background: var(--critical); }
+  .note.read { opacity: .7; }
+  .note .m { margin-top: 3px; color: var(--text-secondary); font-size: 13px; }
+  .note .w { margin-top: 3px; color: var(--text-secondary); font-size: 12px; }
+  .gh-bars { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; align-items: end; height: 64px; margin: 14px 0 4px; }
+  .gh-bar { border-radius: 4px 4px 0 0; min-height: 6px; position: relative; }
+  .gh-bar.green { background: var(--good); } .gh-bar.yellow { background: var(--warn); } .gh-bar.red { background: var(--critical); opacity: .75; }
+  .gh-bar.best { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+  .gh-axis { display: grid; grid-template-columns: repeat(8, 1fr); font-size: 11px; color: var(--text-secondary); }
+  .gh-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
+  .gh-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  .big { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .meter { height: 8px; border-radius: 999px; background: var(--grid); overflow: hidden; margin: 6px 0 4px; }
+  .meter > span { display: block; height: 100%; background: var(--series-1); border-radius: 999px; }
+  dialog { border: 1px solid var(--border); border-radius: 14px; background: var(--surface-1); color: var(--text-primary); padding: 20px; max-width: 420px; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog label.choice { display: flex; gap: 8px; align-items: flex-start; color: var(--text-primary); font-size: 14px; margin: 10px 0; }
+  dialog label.choice input { width: auto; margin-top: 3px; }
+  #devices-table td:first-child { min-width: 240px; }
+  .table-scroll { overflow-x: auto; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-top: 1px solid var(--border); }
+  th { font-weight: 500; color: var(--text-secondary); font-size: 13px; border-top: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); }
+
+  /* login */
+  .login { max-width: 380px; margin: 12vh auto; }
+  .login h1 { font-size: 22px; margin-bottom: 4px; }
+  .login .row { margin-top: 14px; }
+  .login .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+
+  /* setup */
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+  .form .full { grid-column: 1 / -1; }
+  @media (max-width: 620px) { .form { grid-template-columns: 1fr; } }
+  .hint { font-size: 13px; color: var(--text-secondary); margin-top: 6px; }
+  .manual { border: 1px dashed var(--border); border-radius: 12px; padding: 14px; }
+  .banner {
+    padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 14px;
+    border: 1px solid var(--border); background: var(--surface-1);
+  }
+  .banner.error { border-color: var(--critical); color: var(--critical); }
+  /* app messages float at the bottom, so they are visible wherever you clicked */
+  #app-msg { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; margin: 0;
+             width: max-content; max-width: min(560px, calc(100vw - 32px)); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  .banner.ok { border-color: var(--good); color: var(--good); }
+  footer { max-width: 1120px; margin: 0 auto; padding: 4px 20px 30px; font-size: 12px; color: var(--text-secondary); }
+
+  /* =================== INNERGIE light redesign =================== */
+  body { background: var(--page); color: var(--charcoal); font: 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  .display { font-family: Inter, sans-serif; font-weight: 300; letter-spacing: -.035em; line-height: 1.02; }
+  h2 { font-size: 17px; font-weight: 500; letter-spacing: -.005em; }
+  .muted { color: var(--ink-2); }
+  .btn { min-height: 40px; border-radius: 999px; padding: 9px 18px; border: 1px solid var(--border); background: var(--card); color: var(--charcoal);
+    transition: transform .18s var(--ease), background .18s, border-color .18s, box-shadow .18s; }
+  .btn:hover:not(:disabled) { border-color: var(--charcoal); transform: translateY(-1px); }
+  .btn:active:not(:disabled) { transform: translateY(0) scale(.98); }
+  .btn.primary { background: var(--charcoal); border-color: var(--charcoal); color: var(--ivory); }
+  .btn.primary:hover:not(:disabled) { background: #3a3b37; box-shadow: 0 6px 16px rgba(41,42,39,.18); }
+  .btn.small { min-height: 34px; padding: 6px 14px; }
+  .btn.link { border: 0; }
+  .btn:focus-visible, nav button:focus-visible, summary:focus-visible, .scene-tools button:focus-visible { outline: 2px solid var(--charcoal); outline-offset: 3px; }
+  input, select { border-radius: 12px; background: #fff; min-height: 44px; border-color: var(--border); transition: border-color .18s, box-shadow .18s; }
+  input:hover, select:hover { border-color: rgba(41,42,39,.28); }
+  input:focus, select:focus { outline: none; border-color: var(--charcoal); box-shadow: 0 0 0 3px rgba(41,42,39,.10); }
+
+  /* top bar: logo · pill navigation · user */
+  header { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+    padding: 14px 32px; background: rgba(243,238,229,.82); backdrop-filter: saturate(1.2) blur(14px); -webkit-backdrop-filter: saturate(1.2) blur(14px);
+    border-bottom: 1px solid transparent; transition: border-color .2s, box-shadow .2s; }
+  header.scrolled { border-bottom-color: var(--border); box-shadow: 0 6px 20px rgba(41,42,39,.05); }
+  .brand img { width: 196px; height: auto; display: block; transition: transform .2s var(--ease); }
+  .brand img:hover { transform: scale(1.02); }
+  nav { display: flex; gap: 2px; padding: 5px; background: var(--card); border-radius: 999px; box-shadow: var(--shadow); }
+  nav button { padding: 9px 18px; border-radius: 999px; color: var(--ink-2); font-weight: 500; transition: background .2s var(--ease), color .2s; min-height: 40px; }
+  nav button:hover { color: var(--charcoal); background: var(--surface-2); }
+  nav button.active { background: var(--charcoal); color: var(--ivory); font-weight: 500; }
+  .user { justify-self: end; display: flex; align-items: center; gap: 10px; color: var(--ink-2); }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--clay); color: #fff; font-weight: 600; font-size: 14px; }
+  .btn.bell, .btn.small.bell { position: relative; width: 42px; height: 42px; min-height: 42px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+  .btn.bell svg { display: block; margin: 0; }
+  .btn.bell .badge { position: absolute; top: -4px; right: -4px; }
+  .bell svg { width: 18px; height: 18px; }
+  main { max-width: 1320px; padding: 8px 32px 40px; }
+  footer { max-width: 1320px; padding: 0 32px 48px; color: var(--ink-2); }
+  @media (max-width: 1100px) { header { grid-template-columns: auto 1fr; } nav { grid-column: 1 / -1; grid-row: 2; justify-self: start; overflow-x: auto; max-width: 100%; } }
+  @media (max-width: 620px) { header { padding: 10px 16px; } .brand img { width: 156px; } #user-email, .avatar { display: none; } main { padding: 8px 16px 32px; } footer { padding: 0 16px 40px; } }
+
+  /* cards */
+  .card { background: var(--card); border: 0; border-radius: var(--radius); padding: 22px 24px; box-shadow: var(--shadow);
+    transition: transform .22s var(--ease), box-shadow .22s var(--ease); }
+  .card:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); }
+  #tab-setup .card:hover, .card.no-lift:hover { transform: none; box-shadow: var(--shadow); }
+  .card-head { margin-bottom: 14px; align-items: center; }
+  .tag { background: var(--surface-2); border-color: transparent; color: var(--ink-2); }
+  .switch span { background: #E6E0D6; border-color: transparent; }
+  .switch input:checked + span { background: var(--charcoal); border-color: var(--charcoal); }
+  .switch input:focus-visible + span { outline-color: var(--charcoal); }
+  .meter, .dev .bar { background: var(--grid); }
+  .dev .bar > div, .meter > span { transition: width .6s var(--ease); }
+  .insight .saving { border-color: var(--sage); color: var(--sage-ink); }
+  .alert-box { border-radius: 16px; background: var(--card); box-shadow: var(--shadow); }
+  .banner { background: var(--card); border-radius: 14px; }
+  .bubble.me { background: var(--charcoal); color: var(--ivory); }
+  .bubble.bot { background: var(--surface-2); border: 0; }
+  details summary { transition: color .18s; } details summary:hover { color: var(--charcoal); }
+  .big { font-size: 34px; font-weight: 400; letter-spacing: -.02em; }
+
+  /* page head */
+  .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin: 18px 0 22px; flex-wrap: wrap; }
+  .page-head .eyebrow { font-size: 14px; color: var(--ink-2); font-weight: 500; }
+  .page-head h1.display { font-size: 56px; margin-top: 4px; }
+  .head-meta { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; padding: 7px 13px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); color: var(--charcoal); }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: #BDB6AA; }
+  .chip.green i { background: var(--sage); } .chip.yellow i { background: #D3A24A; } .chip.red i { background: var(--terracotta); }
+  @media (max-width: 620px) { .page-head h1.display { font-size: 44px; } }
+
+  /* bento */
+  .bento { display: grid; gap: 16px; margin-bottom: 16px;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-areas:
+      "scene scene scene scene scene scene scene power power today today today"
+      "scene scene scene scene scene scene scene gauge gauge gauge gauge gauge"
+      "chart chart chart chart chart chart chart rank rank rank rank rank"
+      "green green green green green green green rank rank rank rank rank"; align-items: start; }
+  .bento > .a-scene, .bento > .a-power, .bento > .a-today, .bento > .a-gauge { align-self: stretch; }
+  .a-rank { grid-area: rank; align-self: stretch; }
+  .bento > .card { margin: 0; min-width: 0; }
+  .a-scene { grid-area: scene; } .a-power { grid-area: power; } .a-today { grid-area: today; }
+  .a-chart { grid-area: chart; } .a-gauge { grid-area: gauge; } .a-green { grid-area: green; }
+  @media (max-width: 1100px) {
+    .bento { grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas: "scene scene" "power today" "gauge gauge" "chart chart" "rank rank" "green green"; } }
+  @media (max-width: 620px) {
+    .bento { grid-template-columns: 1fr; grid-template-areas: "scene" "power" "today" "gauge" "chart" "rank" "green"; } }
+
+  /* scene */
+  .scene { position: relative; overflow: hidden; padding: 0; min-height: 520px; background: #E9DFD0; }
+  @media (max-width: 1100px) { .scene { min-height: 0; aspect-ratio: 4 / 3; } }
+  .scene-bg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(28px) saturate(1.1); opacity: .7; }
+  .scene-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; transition: transform .9s var(--ease); }
+  .scene:hover .scene-img { transform: scale(1.04); }
+  .scene::after { content: ""; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(0deg, rgba(41,42,39,.20), transparent); pointer-events: none; }
+  .scene-tools { position: absolute; left: 18px; top: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 2; }
+  .scene-tools button { width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(255,255,255,.86); backdrop-filter: blur(8px);
+    display: grid; place-items: center; cursor: pointer; color: var(--charcoal); box-shadow: var(--shadow); transition: transform .18s var(--ease), background .18s; }
+  .scene-tools button:hover { transform: scale(1.08); background: #fff; }
+  .scene-tools svg { width: 18px; height: 18px; }
+  .scene-label { position: absolute; right: 16px; top: 16px; z-index: 2; font-size: 11px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.75); color: var(--ink-2); }
+  .scene-card { position: absolute; left: 16px; bottom: 16px; z-index: 2; width: min(290px, calc(100% - 32px)); background: rgba(255,255,255,.92);
+    backdrop-filter: blur(12px); border-radius: 18px; padding: 16px 18px; box-shadow: var(--shadow-hover); transition: opacity .2s, transform .24s var(--ease); }
+  .scene-card.swap { opacity: 0; transform: translateY(8px); }
+  .scene-card .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .scene-card .top img { width: 40px; height: 40px; object-fit: contain; border-radius: 10px; background: var(--surface-2); }
+  .scene-card .top .n { font-weight: 600; } .scene-card .top .t { font-size: 12px; color: var(--ink-2); }
+  .scene-card dl { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; margin: 0; font-size: 14px; }
+  .scene-card dt { color: var(--ink-2); } .scene-card dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .scene-card .st { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+  .pill { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
+  .pill.on { background: #E7EEDF; color: var(--sage-ink); } .pill.off { background: #EFE9E1; }
+  .scene-count { font-size: 12px; color: var(--ink-2); margin-top: 10px; }
+
+  /* tiles */
+  .tile-label { font-size: 14px; color: var(--ink-2); font-weight: 500; }
+  .reading { white-space: nowrap; font-size: clamp(28px, 2.3vw, 44px); font-weight: 300; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 10px 0 4px; }
+  .reading small { font-size: 20px; font-weight: 400; margin-left: 4px; }
+  .a-power { background: var(--charcoal); color: var(--ivory); }
+  .a-power .tile-label, .a-power .sub { color: rgba(247,241,231,.72); }
+  .sub { font-size: 13px; color: var(--ink-2); }
+  .a-chart .chart-box { height: 250px; }
+
+  /* gauge card */
+  .a-gauge { color: #fff; position: relative; overflow: hidden;
+    background: radial-gradient(120% 90% at 50% 100%, #F6D2A8 0%, #E7A06B 38%, #C97445 70%, #A5532C 100%); }
+  .a-gauge .tile-label { color: rgba(255,255,255,.9); }
+  .gauge-wrap { position: relative; width: 100%; max-width: 320px; margin: 10px auto 6px; }
+  .gauge-wrap svg { width: 100%; height: auto; display: block; }
+  .gauge-ticks line { stroke: rgba(255,255,255,.45); stroke-width: 2; }
+  #gauge-arc { stroke: #fff; stroke-width: 14; fill: none; stroke-linecap: round; transition: stroke-dashoffset 1.1s var(--ease); }
+  .gauge-track { stroke: rgba(255,255,255,.25); stroke-width: 14; fill: none; stroke-linecap: round; }
+  .gauge-center { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; }
+  .g-caption { text-align: center; font-size: 13px; color: rgba(255,255,255,.92); margin-top: 2px; }
+  .gauge-center .v { font-size: 52px; font-weight: 300; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .gauge-center .l { font-size: 13px; opacity: .9; }
+  .mini { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .mini > div { background: rgba(255,255,255,.92); color: var(--charcoal); border-radius: 14px; padding: 10px 12px; transition: transform .18s var(--ease); }
+  .mini > div:hover { transform: translateY(-2px); }
+  .mini .l { font-size: 12px; color: var(--ink-2); } .mini .v { font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .mini .s { font-size: 11px; color: var(--ink-2); line-height: 1.35; }
+  .a-gauge #k-budget .status { color: #fff; font-size: 12px; }
+  .a-gauge #k-budget .meter, .a-gauge #k-budget .meter + .status { display: none; }
+  .a-green .card-head { flex-wrap: wrap; row-gap: 2px; } .a-green .card-head h2 { white-space: nowrap; }
+  .a-green .gh-axis { font-size: 10px; } .a-green #gh-text > div:first-child { font-size: 16px !important; }
+
+  /* green hours */
+  .gh-bars { height: 70px; gap: 3px; }
+  .gh-bar { border-radius: 6px 6px 2px 2px; transition: transform .2s var(--ease), filter .2s; transform-origin: bottom; }
+  .gh-bar:hover { transform: scaleY(1.06); filter: brightness(1.05); }
+  .gh-bar.green { background: var(--sage); } .gh-bar.yellow { background: #D3A24A; } .gh-bar.red { background: var(--terracotta); opacity: .8; }
+  .gh-bar.best { outline: 2px solid var(--charcoal); }
+  .gh-legend i[style*="--good"] { background: var(--sage) !important; } .gh-legend i[style*="--warn"] { background: #D3A24A !important; } .gh-legend i[style*="--critical"] { background: var(--terracotta) !important; }
+
+  /* device rows */
+  .dev { grid-template-columns: 44px 1fr auto 46px; padding: 12px 8px; margin: 0 -8px; border-radius: 14px; border-top-color: var(--grid); transition: background .18s; }
+  .dev:hover { background: var(--surface-2); }
+  .dev .ico { width: 40px; height: 40px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; transition: transform .2s var(--ease); }
+  .dev:hover .ico { transform: scale(1.06) rotate(-2deg); }
+  .dev .ico img { width: 32px; height: 32px; object-fit: contain; }
+  .dev .bar { grid-column: 2 / -1; }
+  .dev .watts { font-variant-numeric: tabular-nums; }
+  .dev .watts.none { color: var(--ink-2); font-size: 13px; }
+  td .ico-sm { width: 24px; height: 24px; object-fit: contain; vertical-align: -7px; margin-right: 8px; }
+  tbody tr { transition: background .18s; } tbody tr:hover { background: var(--surface-2); }
+  .act { border-top-color: var(--grid); }
+
+  /* icon picker (Setup) */
+  .icon-pick { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .icon-pick img { width: 36px; height: 36px; object-fit: contain; border-radius: 10px; background: var(--surface-2); padding: 2px; }
+  .icon-pick select { width: auto; min-height: 36px; padding: 4px 8px; font-size: 13px; }
+
+  /* chat + bell */
+  .chat-fab { background: var(--charcoal); color: var(--ivory); border: 0; display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 12px 22px 12px 16px;
+    box-shadow: 0 10px 30px rgba(41,42,39,.28); transition: transform .2s var(--ease), box-shadow .2s; }
+  .chat-fab:hover { transform: translateY(-2px); box-shadow: 0 14px 36px rgba(41,42,39,.34); }
+  .chat-fab img { width: 30px; height: auto; display: block; }
+  .chat { background: var(--card); border: 0; border-radius: 22px; animation: pop .24s var(--ease); }
+  .bell-panel { position: fixed; background: var(--card); border: 0; border-radius: 18px; animation: pop .2s var(--ease); }
+  #user-email.hello { color: var(--charcoal); font-weight: 500; font-size: 15px; }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+
+  /* entrance */
+  .rise { animation: rise .5s var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  /* login */
+  #login-view:not(.hidden) { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .login { margin: 0; width: min(420px, 100%); }
+  .login .logo { display: block; width: 260px; max-width: 100%; margin: 0 auto 28px; }
+
+  @media (max-width: 620px) { .reading { font-size: 42px; } .chat-fab { padding: 10px 16px 10px 12px; min-height: 46px; } }
+  .g-scenario { font-size: 12px; color: #fff; margin-top: 4px; }
+  @media (max-width: 620px) {
+    .scene { aspect-ratio: auto !important; display: flex; flex-direction: column; padding: 0; }
+    .scene-img { position: relative; inset: auto; height: 270px; flex: none; }
+    .scene-bg, .scene::after { display: none; }
+    .scene-tools { flex-direction: row; top: 12px; left: 12px; }
+    .scene-label { top: 12px; right: 12px; }
+    .scene-card { position: relative; left: auto; bottom: auto; width: auto; margin: 12px; box-shadow: none; background: var(--surface-2); backdrop-filter: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    .card:hover, .scene:hover .scene-img { transform: none !important; }
+  }
+  .icon-btn { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 14px 4px 4px; border-radius: 14px; border: 1px solid var(--border);
+    background: #fff; color: var(--charcoal); cursor: pointer; font: inherit; transition: border-color .18s, transform .18s var(--ease), box-shadow .18s; }
+  .icon-btn:hover { border-color: var(--charcoal); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .icon-btn img { width: 38px; height: 38px; object-fit: contain; border-radius: 10px; background: var(--surface-2); }
+  .icon-btn.small { min-height: 40px; font-size: 13px; color: var(--ink-2); }
+  .icon-btn.small img { width: 32px; height: 32px; }
+  .icon-pick { float: left; margin: 2px 14px 8px 0; }
+  .icon-btn.only { position: relative; padding: 4px; border-radius: 16px; }
+  .icon-btn.only img { width: 48px; height: 48px; }
+  .icon-btn.only .edit { position: absolute; right: -6px; bottom: -6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--charcoal); color: var(--ivory); font-size: 11px; transform: scale(.85); opacity: .85; transition: transform .18s var(--ease), opacity .18s; }
+  .icon-btn.only:hover .edit { transform: scale(1); opacity: 1; }
+  .icon-dialog { max-width: 640px; width: calc(100vw - 32px); border: 0; border-radius: 22px; padding: 22px; box-shadow: var(--shadow-hover); }
+  .icon-dialog[open] { animation: pop .22s var(--ease); }
+  .icon-dialog::backdrop { background: rgba(41,42,39,.35); backdrop-filter: blur(2px); }
+  .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .icon-opt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px 10px; border-radius: 16px; border: 2px solid transparent;
+    background: var(--surface-2); cursor: pointer; font: inherit; font-size: 12px; color: var(--charcoal); transition: transform .18s var(--ease), background .18s, border-color .18s; }
+  .icon-opt img { width: 54px; height: 54px; object-fit: contain; transition: transform .2s var(--ease); }
+  .icon-opt:hover { background: #fff; transform: translateY(-2px); box-shadow: var(--shadow); }
+  .icon-opt:hover img { transform: scale(1.08); }
+  .icon-opt.sel { border-color: var(--charcoal); background: #fff; }
+  .icon-opt:focus-visible { outline: 2px solid var(--charcoal); outline-offset: 2px; }
+  .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .card-head { flex-wrap: wrap; row-gap: 10px; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface-2); }
+  .seg button { border: 0; background: none; font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; color: var(--ink-2); cursor: pointer; min-height: 30px;
+    transition: background .18s var(--ease), color .18s; }
+  .seg button:hover { color: var(--charcoal); }
+  .seg button.on { background: var(--card); color: var(--charcoal); box-shadow: 0 1px 3px rgba(41,42,39,.12); font-weight: 500; }
+  .seg button:focus-visible { outline: 2px solid var(--charcoal); outline-offset: 1px; }
+  .table-box { height: 250px; overflow: auto; border-radius: 12px; border: 1px solid var(--grid); }
+  .table-box table { font-size: 13px; } .table-box th { position: sticky; top: 0; background: var(--card); z-index: 1; }
+  .table-box td, .table-box th { padding: 8px 12px; }
+  .dev-filter { display: flex; gap: 6px; flex-wrap: wrap; margin: -4px 0 12px; }
+  .dev-filter button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--card); border-radius: 999px;
+    padding: 4px 11px 4px 5px; font: inherit; font-size: 12px; color: var(--ink-2); cursor: pointer; transition: all .18s var(--ease); }
+  .dev-filter button img { width: 20px; height: 20px; object-fit: contain; }
+  .dev-filter button i { width: 9px; height: 9px; border-radius: 50%; display: none; }
+  .dev-filter button.on { border-color: var(--charcoal); color: var(--charcoal); background: var(--surface-2); }
+  .dev-filter button.on i { display: inline-block; }
+  .dev-filter button.all { padding-left: 11px; }
+  .dev-filter button:hover { border-color: var(--charcoal); transform: translateY(-1px); }
+  .rank { list-style: none; margin: 0; padding: 0; counter-reset: r; }
+  .rank li.item { display: grid; grid-template-columns: 22px 40px 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 8px; margin: 0 -8px; border-radius: 14px; transition: background .18s; }
+  .rank li.item:hover { background: var(--surface-2); }
+  .rank .no { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: center; }
+  .rank li.item:nth-child(1) .no { color: #fff; background: var(--clay); border-radius: 50%; width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; }
+  .rank .ic { width: 40px; height: 40px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; }
+  .rank .ic img { width: 32px; height: 32px; object-fit: contain; }
+  .rank .nm { font-weight: 500; } .rank .nm small { display: block; font-weight: 400; color: var(--ink-2); font-size: 12px; }
+  .rank .val { text-align: right; font-variant-numeric: tabular-nums; } .rank .val b { font-weight: 600; display: block; } .rank .val small { color: var(--ink-2); font-size: 12px; }
+  .rank .bar { grid-column: 3 / -1; height: 6px; border-radius: 3px; background: var(--grid); overflow: hidden; }
+  .rank .bar > div { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--terracotta), var(--clay)); transition: width .7s var(--ease); }
+  .more-btn { margin-top: 10px; }
+  .chip.clickable { cursor: pointer; transition: transform .18s var(--ease); } .chip.clickable:hover { transform: translateY(-1px); }
+  #month-card { margin-bottom: 16px; }
+  .m-summary { display: flex; gap: 12px; flex-wrap: wrap; margin: -2px 0 14px; }
+  .m-summary .box { background: var(--surface-2); border-radius: 14px; padding: 10px 14px; min-width: 180px; }
+  .m-summary .l { font-size: 12px; color: var(--ink-2); } .m-summary .v { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .m-summary .v small { font-size: 13px; color: var(--ink-2); margin-left: 6px; }
+  .delta { font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-left: 6px; vertical-align: 3px; }
+  .delta.up { background: #F3DED3; color: var(--clay); } .delta.down { background: #E7EEDF; color: var(--sage-ink); }
+  #m-chartbox { height: 260px; }
+  .tagline { font-size: 15px; line-height: 1.5; color: var(--ink-2); margin: 0 0 18px; }
+  #planner-card { margin-bottom: 16px; }
+  .plan-form { display: grid; grid-template-columns: 1.4fr 1fr 1.3fr auto; gap: 12px; align-items: end; }
+  .plan-form label { margin-bottom: 4px; }
+  @media (max-width: 760px) { .plan-form { grid-template-columns: 1fr 1fr; } .pl-go { grid-column: 1 / -1; } .pl-go .btn { width: 100%; } }
+  .plan-hint { margin-top: 8px; }
+  .plan-proposal { margin-top: 14px; padding: 16px 18px; border-radius: 18px; background: linear-gradient(135deg, #EEF3E8, #F6F2EB); animation: pop .24s var(--ease); }
+  .plan-proposal .t { font-size: 13px; color: var(--sage-ink); font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+  .plan-proposal .w { font-size: 26px; font-weight: 300; letter-spacing: -.02em; margin: 4px 0; }
+  .plan-proposal .cmp { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 12px; }
+  .plan-proposal .cmp span { background: #fff; border-radius: 12px; padding: 6px 10px; font-size: 13px; }
+  .plan-proposal .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .plan-list { margin-top: 14px; }
+  .plan-row { display: grid; grid-template-columns: 40px 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 8px; margin: 0 -8px; border-radius: 14px; border-top: 1px solid var(--grid); }
+  .plan-row:hover { background: var(--surface-2); }
+  .plan-row img { width: 34px; height: 34px; object-fit: contain; border-radius: 10px; background: var(--surface-2); }
+  .plan-row .r { font-size: 12px; color: var(--ink-2); grid-column: 2 / -1; }
+  .st-pill { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); white-space: nowrap; }
+  .st-pill.approved, .st-pill.running { background: #F3DED3; color: var(--clay); } .st-pill.done { background: #E7EEDF; color: var(--sage-ink); }
+  .st-pill.failed { background: #F6D5D2; color: var(--critical); }
+  .shift-tog { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+  .shift-tog input { width: auto; min-height: 0; }
+  #gauge-arc { stroke: rgba(255,255,255,.42); }
+  #gauge-now { stroke: #fff; stroke-width: 14; fill: none; stroke-linecap: round; transition: stroke-dashoffset 1.1s var(--ease) .15s; }
+  .gauge-center { bottom: -2px; }
+  .gauge-center .v { font-size: 46px; }
+  .g-sub { font-size: 13px; opacity: .95; margin-top: 2px; }
+  .g-legend { display: flex; justify-content: center; gap: 14px; font-size: 12px; margin-top: 6px; color: rgba(255,255,255,.92); }
+  .g-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .g-over { color: #fff; font-weight: 600; }
+  .seg.warm { background: rgba(255,255,255,.18); }
+  .seg.warm button { color: rgba(255,255,255,.85); }
+  .seg.warm button:hover { color: #fff; }
+  .seg.warm button.on { background: #fff; color: var(--clay); }
+  .seg.warm button:focus-visible { outline-color: #fff; }
+  #gauge-arc, #gauge-now { transition: stroke-dashoffset 1.1s var(--ease), stroke .25s; }
+  /* one bar that moves between the selected values */
+  .a-gauge #gauge-arc { stroke: #fff; transition: stroke-dashoffset .9s var(--ease); }
+  .a-gauge #gauge-now { display: none; }
+  .a-gauge.over #gauge-arc { stroke: #fff; filter: drop-shadow(0 0 6px rgba(255,255,255,.6)); }
+  .plan-row > * { min-width: 0; }
+  @media (max-width: 480px) {
+    .plan-form { grid-template-columns: 1fr; }
+    .plan-row { grid-template-columns: 40px minmax(0, 1fr); }
+    .plan-row > div:nth-child(3) { grid-column: 2; flex-wrap: wrap; }
+    nav { max-width: calc(100vw - 32px); }
+  }
+
+  /* =================== rework 10 Dec: planner up, flat boxes, headline font, lighter page =================== */
+  :root { --page: #F5F4F1; --head-font: "Bricolage Grotesque", Inter, system-ui, sans-serif; }
+  body { background: var(--page); }
+  .display { font-family: var(--head-font); font-weight: 500; letter-spacing: -.035em; font-optical-sizing: auto; }
+  h2, .big, .kpi .value, .gauge-center .v, .mini .v, .plan-proposal .w, .insight .top-title, .login h1 { font-family: var(--head-font); }
+  h2 { font-weight: 600; letter-spacing: -.01em; }
+  .big, .gauge-center .v { font-weight: 500; }
+  .bento { grid-template-areas:
+      "scene scene scene scene scene scene scene power power today today today"
+      "scene scene scene scene scene scene scene gauge gauge gauge gauge gauge"
+      "side side side side side side side plan plan plan plan plan"
+      "chart chart chart chart chart chart chart rank rank rank rank rank"; }
+  .a-plan { grid-area: plan; align-self: stretch; }
+
+  .a-green .gh-bars { height: 110px; }
+  .a-side { grid-area: side; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .a-side > .card { margin: 0; }
+  .a-plan .plan-list { margin-bottom: 10px; }
+  .a-plan .plan-form { grid-template-columns: 1fr 1fr; }
+  .a-plan .plan-form .pl-go { grid-column: 1 / -1; }
+  .a-plan .pl-go .btn { width: 100%; }
+  .a-plan .card-head { flex-wrap: wrap; row-gap: 2px; }
+  @media (max-width: 1100px) {
+    .bento { grid-template-areas: "scene scene" "power today" "gauge gauge" "side side" "plan plan" "chart chart" "rank rank"; } }
+  @media (max-width: 620px) {
+    .bento { grid-template-areas: "scene" "power" "today" "gauge" "side" "plan" "chart" "rank"; }
+    .a-plan .plan-form { grid-template-columns: 1fr; } }
+  /* flat: no card inside a card */
+  .mini > div { background: none; color: #fff; border-radius: 0; padding: 10px 0 0; border-top: 1px solid rgba(255,255,255,.35); }
+  .mini > div:hover { transform: none; }
+  .mini .l, .mini .s { color: rgba(255,255,255,.82); }
+  .plan-proposal { background: none; border-radius: 0; padding: 14px 0 14px 16px; border-left: 3px solid var(--sage); }
+  .plan-proposal .cmp span { background: none; border: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<section id="login-view" class="hidden">
+  <div class="login">
+  <img class="logo" src="brand/innergie-logo.png" alt="innergie by HAUS 08">
+  <div class="card no-lift">
+    <p class="tagline">An AI energy agent for your home: it monitors every plug, explains your costs, learns your habits and automates safely.</p>
+    <h1 style="font-size:22px; font-weight:500">Sign in</h1>
+    <div id="login-msg" class="banner hidden"></div>
+    <div class="row">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+    </div>
+    <div class="row">
+      <label for="password">Password <span class="muted">(leave empty to get a login link by email)</span></label>
+      <input id="password" type="password" autocomplete="current-password">
+    </div>
+    <div class="actions">
+      <button id="btn-login" class="btn primary">Sign in</button>
+    </div>
+  </div>
+  </div>
+</section>
+
+<!-- ================= APP ================= -->
+<section id="app-view" class="hidden">
+  <header>
+    <div class="brand"><img src="brand/innergie-logo.png" alt="innergie by HAUS 08"></div>
+    <nav>
+      <button data-tab="dashboard" class="active">Overview</button>
+      <button data-tab="setup" data-jump="devices-table">Devices</button>
+      <button data-tab="setup" data-jump="rules-list">Automations</button>
+      <button data-tab="setup" data-jump="s-name">Setup</button>
+    </nav>
+    <div class="user"><button id="bell" class="btn small bell" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="bell-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span id="bell-count" class="badge hidden"></span></button><span class="avatar" id="avatar" aria-hidden="true">B</span><span id="user-email"></span><button id="btn-logout" class="btn small">Sign out</button></div>
+  </header>
+
+  <main>
+    <div id="app-msg" class="banner hidden"></div>
+
+    <!-- ---------- DASHBOARD ---------- -->
+    <div id="tab-dashboard">
+      <div id="alerts" aria-live="polite"></div>
+      <div class="page-head">
+        <div><div class="eyebrow" id="h-greet">Your home</div><h1 class="display">Your home, right now.</h1></div>
+        <div class="head-meta"><span class="chip" id="h-green"><i></i>Green power: loading…</span><span class="chip" id="h-updated">Plugs measured · lamps estimated</span></div>
+      </div>
+      <div class="bento">
+        <section class="card a-scene scene" aria-label="Your home with live device values">
+          <img class="scene-bg" src="img/scene.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.src='https://d8j0ntlcm91z4.cloudfront.net/user_3JPbIOXuY4MyK0xqJKkzNyA1XBA/hf_20261209_004450_09b1de5f-89dd-4396-9235-2f6d39c4c563.png'">
+          <img class="scene-img" src="img/scene.png" alt="" aria-hidden="true" onerror="this.onerror=null; this.src='https://d8j0ntlcm91z4.cloudfront.net/user_3JPbIOXuY4MyK0xqJKkzNyA1XBA/hf_20261209_004450_09b1de5f-89dd-4396-9235-2f6d39c4c563.png'">
+          <span class="scene-label">Concept illustration</span>
+          <div class="scene-tools">
+            <button type="button" id="scene-prev" aria-label="Previous device"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <button type="button" id="scene-next" aria-label="Next device"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            <button type="button" id="scene-setup" aria-label="Device settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+          </div>
+          <div class="scene-card" id="scene-card" aria-live="polite"><div class="sub">Loading devices…</div></div>
+        </section>
+        <div class="card a-power">
+          <div class="tile-label">Power right now</div>
+          <div class="reading" id="k-power">–</div>
+          <div class="sub" id="k-power-sub">&nbsp;</div>
+        </div>
+        <div class="card a-today">
+          <div class="tile-label">Today</div>
+          <div class="reading" id="k-today">–</div>
+          <div class="sub" id="k-today-sub">&nbsp;</div>
+        </div>
+        <div class="card a-chart" id="hours-card">
+          <div class="card-head"><h2>Last 24 hours</h2>
+            <div class="tools">
+              <div class="seg" id="h-unit" role="group" aria-label="Unit"><button type="button" data-v="kwh" class="on">kWh</button><button type="button" data-v="cost_eur">€</button></div>
+              <div class="seg" id="h-view" role="group" aria-label="View"><button type="button" data-v="chart" class="on">Chart</button><button type="button" data-v="table">Table</button></div>
+              <button type="button" class="btn small" id="h-csv" title="Download as CSV">CSV ↓</button>
+            </div></div>
+          <div class="dev-filter" id="h-filter" role="group" aria-label="Show devices"></div>
+          <div class="chart-box" id="h-chartbox"><canvas id="chart-hours" aria-label="Energy use per hour, last 24 hours" role="img"></canvas></div>
+          <div class="table-box hidden" id="table-hours"></div>
+          <div class="sub" id="h-note">Per hour · – = no reading</div>
+        </div>
+        <div class="card a-rank" id="rank-card">
+          <div class="card-head"><h2>Top devices</h2>
+            <div class="seg" id="rk-period" role="group" aria-label="Period"><button type="button" data-v="now">Now</button><button type="button" data-v="today" class="on">Today</button><button type="button" data-v="this_week">Week</button><button type="button" data-v="this_month">Month</button></div></div>
+          <ol class="rank" id="rank-list"><li class="sub">Loading…</li></ol>
+          <div class="sub" id="rank-note"></div>
+        </div>
+        <div class="card a-gauge">
+          <div class="card-head" style="margin-bottom:0"><div class="tile-label">This month vs. budget <span id="g-period" style="opacity:.8; font-weight:400"></span></div>
+            <div class="seg warm" id="g-view" role="group" aria-label="Show"><button type="button" data-v="proj" class="on">Projected</button><button type="button" data-v="now">So far</button></div></div>
+          <div class="gauge-wrap">
+            <svg viewBox="0 0 200 116" aria-hidden="true">
+              <g class="gauge-ticks" id="gauge-ticks"></g>
+              <path class="gauge-track" d="M 22 104 A 78 78 0 0 1 178 104"/>
+              <path id="gauge-arc" d="M 22 104 A 78 78 0 0 1 178 104" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+              <path id="gauge-now" d="M 22 104 A 78 78 0 0 1 178 104" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+            </svg>
+            <div class="gauge-center"><div class="v" id="g-value">–</div><div class="g-sub" id="g-now">&nbsp;</div></div>
+          </div>
+          <div class="g-caption" id="g-label">of your budget</div>
+          <div class="mini">
+            <div><div class="l">So far · energy</div><div class="v" id="k-month">–</div><div class="s" id="k-month-sub"></div></div>
+            <div><div class="l">Projected</div><div class="v" id="k-proj">–</div><div class="s" id="k-proj-sub"></div></div>
+          </div>
+          <div id="k-budget"></div>
+          <div class="g-scenario" id="g-scenario"></div>
+        </div>
+        <div class="a-side">
+        <div class="card a-green" id="green-card">
+          <div class="card-head"><h2>Green hours</h2><span class="muted small">next 24 h · your postcode</span></div>
+          <div id="gh-text" class="muted">Loading the green-power forecast…</div>
+          <div id="gh-bars" class="gh-bars" role="img" aria-label="Green-power forecast for the next 24 hours"></div>
+          <div id="gh-axis" class="gh-axis"></div>
+          <div class="gh-legend"><span><i style="background:var(--good)"></i>green: best time for big devices</span>
+            <span><i style="background:var(--warn)"></i>average</span><span><i style="background:var(--critical)"></i>avoid if you can</span></div>
+        </div>
+          <div id="insight" class="card insight hidden"></div>
+        </div>
+        <div class="card a-plan" id="planner-card">
+          <div class="card-head"><h2>Planner</h2><span class="muted small">innergie finds the greenest time · nothing runs until you approve</span></div>
+          <div class="plan-form" id="plan-form">
+            <div><label for="pl-device">Device</label><select id="pl-device"></select></div>
+            <div><label for="pl-duration">Runs for</label>
+              <select id="pl-duration"><option value="30">30 min</option><option value="60" selected>1 hour</option><option value="90">1.5 hours</option>
+                <option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="360">6 hours</option></select></div>
+            <div><label for="pl-deadline">Done by</label><input id="pl-deadline" type="datetime-local"></div>
+            <div class="pl-go"><button class="btn primary" id="pl-plan" type="button">Plan it</button></div>
+          </div>
+          <div class="plan-hint sub" id="pl-hint"></div>
+          <div class="plan-proposal hidden" id="pl-proposal" aria-live="polite"></div>
+          <div class="plan-list" id="pl-list"></div>
+          <div class="sub" id="pl-limit"></div>
+        </div>
+      </div>
+      <div class="grid two">
+        <div class="card">
+          <div class="card-head"><h2>Right now, by device</h2><span class="muted small" id="live-updated"></span></div>
+          <div id="live-devices"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Today, by device</h2><span class="muted small">energy cost</span></div>
+          <div id="today-devices"></div>
+        </div>
+      </div>
+      <div class="grid two">
+        <div class="card" id="learning-card">
+        <div class="card-head"><h2>Learning your habits</h2><span class="muted small" id="ln-since"></span></div>
+        <div class="small"><strong id="ln-status">Loading…</strong> <span class="muted" id="ln-note"></span></div>
+        <div class="meter" id="ln-meter" aria-hidden="true"><span style="width:0"></span></div>
+        <div class="small" id="ln-plan" style="margin-top:10px"></div>
+        <div id="ln-suggestions" class="insight" style="margin-top:6px"></div>
+      </div>
+        <div class="card" id="saved-card">
+          <div class="card-head"><h2>Saved by innergie</h2><span class="muted small" id="sv-since"></span></div>
+          <div class="big" id="sv-eur">–</div>
+          <div class="muted small" id="sv-sub">&nbsp;</div>
+          <div class="small" id="sv-potential" style="margin-top:10px"></div>
+          <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border)">
+            <div class="small"><strong>What innergie sees</strong> <span class="muted" id="cv-text"></span></div>
+            <div class="meter" id="cv-meter" aria-hidden="true"><span style="width:0"></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card" id="month-card">
+        <div class="card-head"><h2>Month by month</h2>
+          <div class="tools">
+            <div class="seg" id="m-unit" role="group" aria-label="Unit"><button type="button" data-v="cost_eur" class="on">€</button><button type="button" data-v="kwh">kWh</button></div>
+            <div class="seg" id="m-view" role="group" aria-label="View"><button type="button" data-v="chart" class="on">Chart</button><button type="button" data-v="table">Table</button></div>
+            <button type="button" class="btn small" id="m-csv" title="Download as CSV">CSV ↓</button>
+          </div></div>
+        <div class="m-summary" id="m-summary"></div>
+        <div class="dev-filter" id="m-filter" role="group" aria-label="Show devices"></div>
+        <div class="chart-box" id="m-chartbox"><canvas id="chart-months" aria-label="Energy use and cost per month" role="img"></canvas></div>
+        <div class="table-box hidden" id="table-months"></div>
+        <div class="sub" id="m-note"></div>
+      </div>
+      <div class="grid two">
+        <div class="card">
+          <div class="card-head"><h2>Last 7 days</h2>
+            <div class="tools">
+              <div class="seg" id="d-view" role="group" aria-label="View"><button type="button" data-v="chart" class="on">Chart</button><button type="button" data-v="table">Table</button></div>
+              <button type="button" class="btn small" id="d-csv" title="Download as CSV">CSV ↓</button>
+            </div></div>
+          <div class="chart-box" id="d-chartbox"><canvas id="chart-days" aria-label="Energy use per day, last 7 days" role="img"></canvas></div>
+          <div class="table-box hidden" id="table-days"></div>
+          <div class="sub">kWh per day · – = no reading</div>
+        </div>
+        <div class="card">
+        <div class="card-head"><h2>Activity</h2><span class="muted small">every switch, by whom · undo the latest one</span></div>
+        <div id="activity"></div>
+      </div>
+      </div>
+
+
+
+    </div>
+
+    <!-- ---------- SETUP ---------- -->
+    <div id="tab-setup" class="hidden">
+      <div class="card">
+        <div class="card-head"><h2>Your home</h2></div>
+        <div class="form">
+          <div>
+            <label for="s-name">Your name</label>
+            <input id="s-name" maxlength="60">
+          </div>
+          <div>
+            <label for="s-lang">Answer language (Telegram, Siri, Alexa)</label>
+            <select id="s-lang">
+              <option value="auto">Auto – same as my question</option>
+              <option value="de">Deutsch</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div>
+            <label for="s-plz">Postcode</label>
+            <input id="s-plz" inputmode="numeric" maxlength="5" placeholder="e.g. 80337">
+          </div>
+          <div>
+            <label for="s-city">City</label>
+            <input id="s-city" maxlength="80">
+            <div class="hint" id="s-city-hint">Filled in automatically from the postcode.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Electricity contract</h2></div>
+        <div class="form">
+          <div>
+            <label for="s-provider">Provider</label>
+            <select id="s-provider" disabled><option>Enter a postcode first</option></select>
+          </div>
+          <div>
+            <label for="s-tariff">Tariff</label>
+            <select id="s-tariff" disabled></select>
+          </div>
+          <div class="full hint" id="s-tariff-hint"></div>
+          <div class="full manual hidden" id="s-manual">
+            <div class="form">
+              <div><label for="m-provider">Provider name</label><input id="m-provider" maxlength="60" placeholder="e.g. Stadtwerke Augsburg"></div>
+              <div><label for="m-tariff">Tariff name</label><input id="m-tariff" maxlength="60" placeholder="e.g. Ökostrom 24"></div>
+              <div><label for="m-price">Energy price (Arbeitspreis), gross</label><input id="m-price" inputmode="decimal" placeholder="ct/kWh, e.g. 33.58"></div>
+              <div><label for="m-base">Base fee (Grundpreis), gross</label><input id="m-base" inputmode="decimal" placeholder="€ per year, e.g. 114.24"></div>
+            </div>
+            <div class="hint">Use the gross prices (brutto) from your contract or last bill.</div>
+          </div>
+          <div>
+            <label for="s-annual">Yearly consumption (from your bill, optional)</label>
+            <input id="s-annual" inputmode="numeric" placeholder="kWh per year, e.g. 1800">
+          </div>
+          <div>
+            <label for="s-budget">Monthly budget (optional)</label>
+            <input id="s-budget" inputmode="decimal" placeholder="€ per month, e.g. 20">
+          </div>
+        </div>
+        <div style="margin-top:18px; display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+          <button id="btn-save" class="btn primary">Save settings</button>
+          <span class="muted small">A new tariff applies to new hours. Past hours keep the price they were calculated with.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Devices</h2><button id="btn-add-device" class="btn small" type="button">+ Add device</button></div>
+        <div id="add-form" class="add-form hidden">
+          <div class="form">
+            <div>
+              <label for="a-type">Type</label>
+              <select id="a-type">
+                <option value="shelly">Shelly plug (measured)</option>
+                <option value="wiz">WiZ bulb (estimated)</option>
+                <option value="govee">Govee lamp (estimated)</option>
+              </select>
+            </div>
+            <div id="a-address-box">
+              <label for="a-address">IP address</label>
+              <input id="a-address" inputmode="decimal" placeholder="e.g. 192.168.1.155" maxlength="15">
+              <div class="hint">Shown in the Shelly or WiZ app (device info) or in your router.</div>
+            </div>
+            <div id="a-govee-box" class="hidden">
+              <label for="a-govee">Your Govee lamps</label>
+              <select id="a-govee"><option value="">Load your lamps first</option></select>
+              <button id="btn-govee-load" class="btn link" type="button">Load my Govee lamps</button>
+            </div>
+            <div>
+              <label for="a-name">Name</label>
+              <input id="a-name" maxlength="40" placeholder="e.g. Hallway lamp">
+            </div>
+            <div>
+              <label for="a-icon-btn">Icon</label>
+              <button id="a-icon-btn" class="icon-btn" type="button" aria-label="Choose an icon for the new device"><img id="a-icon-img" src="icons/smart-plug.webp" alt=""><span id="a-icon-name">Smart plug (suggested)</span></button>
+            </div>
+            <div>
+              <label for="a-aliases">Nicknames (optional)</label>
+              <input id="a-aliases" maxlength="200" placeholder="comma separated, e.g. Flurlampe, hall light">
+            </div>
+            <div id="a-watts-box" class="hidden">
+              <label for="a-watts">Bulb watts</label>
+              <input id="a-watts" inputmode="decimal" placeholder="printed on the bulb, e.g. 9">
+            </div>
+            <div>
+              <label for="a-partof">Plugged into (optional)</label>
+              <select id="a-partof"></select>
+              <div class="hint">If it hangs on one of your plugs, its use is already in that plug's numbers.</div>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="btn-test-device" class="btn" type="button">Test connection</button>
+            <button id="btn-save-device" class="btn primary" type="button" disabled>Save device</button>
+            <button id="btn-cancel-device" class="btn link" type="button">Cancel</button>
+          </div>
+          <div id="test-result" class="test-result" role="status"></div>
+        </div>
+        <div id="devices-table" class="table-scroll"></div>
+        <div class="hint"><strong>Switchable:</strong> the agent, the dashboard and automations may switch it.
+          <strong>Ask first:</strong> the chat needs a "yes" and the dashboard shows a confirm dialog.
+          <strong>Max/day:</strong> switches allowed per day (resets at midnight).
+          <strong>Essential:</strong> never switched, whatever else is set (fridge, router, medical).
+          <strong>Nicknames:</strong> other words you use for a device in chat or with Siri.
+          A bulb can only be switched while its wall switch is on. New devices start as not switchable.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Automations</h2><button id="btn-add-rule" class="btn small" type="button">+ Add automation</button></div>
+        <div class="toggles">
+          <label><span class="switch"><input type="checkbox" id="auto-paused" role="switch" aria-label="Pause all automations"><span></span></span> Pause all automations</label>
+          <label><span class="switch"><input type="checkbox" id="auto-notify" role="switch" aria-label="Telegram notice for every automatic switch"><span></span></span> Telegram notice for every automatic switch</label>
+        </div>
+        <div id="rule-form" class="add-form hidden">
+          <div class="form">
+            <div>
+              <label for="r-device">Device</label>
+              <select id="r-device"></select>
+            </div>
+            <div>
+              <label for="r-type">What should happen</label>
+              <select id="r-type">
+                <option value="schedule">Switch on or off at a time</option>
+                <option value="standby">Standby killer: off when it idles</option>
+              </select>
+            </div>
+            <div class="r-schedule">
+              <label for="r-action">Switch</label>
+              <select id="r-action"><option value="off">Off</option><option value="on">On</option></select>
+            </div>
+            <div class="r-schedule">
+              <label for="r-time">At</label>
+              <input id="r-time" type="time" value="23:00">
+            </div>
+            <div class="full r-schedule">
+              <label>Days</label>
+              <div class="days" id="r-days"></div>
+            </div>
+            <div class="full r-schedule" id="r-only-box">
+              <label style="display:flex; gap:8px; align-items:center; color:var(--text-primary)"><input type="checkbox" id="r-only" style="width:auto"> Only if it's in standby: skip when it uses more than
+                <input id="r-only-w" inputmode="decimal" value="15" style="width:70px; padding:6px 8px"> W</label>
+              <div class="hint">Protects a running computer or TV: the automation then skips and tells you.</div>
+            </div>
+            <div class="r-standby hidden">
+              <label for="r-below">Standby means below (W)</label>
+              <input id="r-below" inputmode="decimal" value="15">
+              <div class="hint">Check the live watts of the device when it's in standby, and pick a little more.</div>
+            </div>
+            <div class="r-standby hidden">
+              <label for="r-minutes">For at least (minutes)</label>
+              <input id="r-minutes" inputmode="numeric" value="30">
+            </div>
+            <div class="r-standby hidden">
+              <label for="r-from">Only between (optional)</label>
+              <input id="r-from" type="time">
+            </div>
+            <div class="r-standby hidden">
+              <label for="r-to">and</label>
+              <input id="r-to" type="time">
+            </div>
+          </div>
+          <div class="actions">
+            <button id="btn-save-rule" class="btn primary" type="button">Save automation</button>
+            <button id="btn-cancel-rule" class="btn link" type="button">Cancel</button>
+          </div>
+          <div id="rule-result" class="test-result" role="status"></div>
+        </div>
+        <div id="rules-list"></div>
+        <div class="hint">Automations are checked every 5 minutes and follow the same rules as switching by hand: only switchable devices,
+          never essential ones, within the daily limit, and every switch is logged. The standby killer needs a measured plug.</div>
+      </div>
+    </div>
+  </main>
+  <dialog id="icon-dialog" class="icon-dialog" aria-labelledby="icon-title">
+    <div class="card-head"><h2 id="icon-title">Choose an icon</h2><button class="btn small" type="button" id="icon-close" aria-label="Close">✕</button></div>
+    <div class="icon-grid" id="icon-grid" role="listbox" aria-labelledby="icon-title"></div>
+  </dialog>
+  <dialog id="remove-dialog" aria-labelledby="remove-title">
+    <h2 id="remove-title" style="font-size:17px">Remove device</h2>
+    <p class="muted small" id="remove-text"></p>
+    <label class="choice"><input type="radio" name="keep" value="keep" checked> <span><strong>Keep its history</strong> (recommended): past kWh and € stay correct.</span></label>
+    <label class="choice"><input type="radio" name="keep" value="delete"> <span><strong>Delete its readings</strong>: your past numbers will no longer include it.</span></label>
+    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px">
+      <button id="btn-remove-cancel" class="btn" type="button">Cancel</button>
+      <button id="btn-remove-confirm" class="btn primary" type="button" style="background:var(--critical); border-color:var(--critical)">Remove</button>
+    </div>
+  </dialog>
+  <div id="bell-panel" class="bell-panel hidden" role="dialog" aria-label="Notifications">
+    <div class="head"><strong>Notifications</strong>
+      <label style="display:flex; gap:6px; align-items:center; margin:0; font-size:13px"><input type="checkbox" id="push-on" style="width:auto"> iPhone push</label></div>
+    <div id="bell-list"></div>
+  </div>
+  <button id="chat-open" class="btn chat-fab" type="button" aria-controls="chat"><img src="brand/innergie-symbol-reverse.png" alt="">Ask innergie</button>
+  <div id="chat" class="chat hidden" role="dialog" aria-label="Chat with your energy agent">
+    <div class="chat-head"><strong>Ask innergie</strong>
+      <span><button id="chat-clear" class="btn link small" type="button">New chat</button>
+      <button id="chat-close" class="btn small" type="button" aria-label="Close chat">✕</button></span></div>
+    <div id="chat-log" class="chat-log" aria-live="polite"></div>
+    <div id="chat-chips" class="chips">
+      <button type="button">What is using power right now?</button>
+      <button type="button">How much did I spend this week?</button>
+      <button type="button">What will my bill be this month?</button>
+      <button type="button">Turn off the TV desk</button>
+    </div>
+    <form id="chat-form" class="chat-form" autocomplete="off">
+      <input id="chat-input" maxlength="500" placeholder="Ask about your energy, or switch a device…" aria-label="Your message">
+      <button class="btn primary" type="submit">Send</button>
+    </form>
+  </div>
+  <footer>
+    Values cover the monitored devices only (smart plugs and smart lamps), not the whole household.
+    Plug values are measured, lamp values are estimated. Costs are energy costs without the monthly base fee,
+    except for the projection.
+  </footer>
+</section>
+
+<script>
+/* ===================== CONFIG ===================== */
+// Project URL and the PUBLISHABLE (anon) key from Supabase -> Project Settings -> API Keys.
+// The publishable key is safe in a web page: row level security decides what it can read.
+// NEVER put the service_role / secret key here.
+const SUPABASE_URL = 'https://YOUR-PROJECT-REF.supabase.co';
+// n8n webhook that switches plugs for the logged-in user (checks the login, then the same rules as Telegram)
+const SWITCH_URL = 'https://YOUR-N8N-HOST/webhook/energy-switch';
+// n8n webhook that tests a new device in your home network and saves it after a successful test
+const DEVICE_URL = 'https://YOUR-N8N-HOST/webhook/energy-devices';
+// n8n webhook for the dashboard chat: the same Energy Agent as on Telegram
+const CHAT_URL = 'https://YOUR-N8N-HOST/webhook/energy-chat';
+// n8n webhook that approves a plan (login checked) and then runs it at the planned time (event-based, Wait nodes)
+const PLAN_URL = 'https://YOUR-N8N-HOST/webhook/energy-plan';
+const SUPABASE_KEY = 'YOUR_SUPABASE_PUBLISHABLE_KEY';
+
+/* ===================== HELPERS ===================== */
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (id) => document.getElementById(id);
+const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = (v, d = 2) => Number(v || 0).toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
+const kwhText = (v) => Number(v) < 0.1 ? `${Math.round(Number(v) * 1000)} Wh` : `${num(v, 2)} kWh`;
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function el(tag, attrs = {}, ...children) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') n.className = v;
+    else if (k === 'style') n.style.cssText = v;
+    else n.setAttribute(k, v);
+  }
+  for (const c of children) if (c != null) n.append(c instanceof Node ? c : String(c));
+  return n;
+}
+function setText(id, text) { $(id).textContent = text; }
+function showMsg(id, text, kind = 'error') {
+  const b = $(id);
+  b.className = `banner ${kind}`;
+  b.textContent = text;
+  b.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+  clearTimeout(b._timer);
+  b._timer = setTimeout(() => b.classList.add('hidden'), kind === 'ok' ? 4000 : 9000);
+}
+function hideMsg(id) { $(id).classList.add('hidden'); }
+
+async function rpc(name, args) {
+  const { data, error } = await sb.rpc(name, args || {});
+  if (error) throw new Error(`${name}: ${error.message}`);
+  return data;
+}
+
+let devicesById = {};   // id -> device row
+let settings = null;    // settings row
+
+/* ===================== AUTH ===================== */
+async function initAuth() {
+  const { data: { session } } = await sb.auth.getSession();
+  render(session);
+  sb.auth.onAuthStateChange((_event, s) => render(s));
+}
+
+let shownFor = null;
+function render(session) {
+  const loggedIn = !!session;
+  $('login-view').classList.toggle('hidden', loggedIn);
+  $('app-view').classList.toggle('hidden', !loggedIn);
+  if (loggedIn && shownFor !== session.user.id) {
+    shownFor = session.user.id;
+    setText('user-email', session.user.email || '');
+    loadAll();
+    startTimers();
+  }
+  if (!loggedIn) { shownFor = null; stopTimers(); }
+}
+
+$('btn-login').addEventListener('click', async () => {
+  const email = $('email').value.trim();
+  const password = $('password').value;
+  if (!email) return showMsg('login-msg', 'Please enter your email.');
+  $('btn-login').disabled = true;
+  try {
+    if (password) {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    } else {
+      const { error } = await sb.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: false, emailRedirectTo: window.location.origin + window.location.pathname }
+      });
+      if (error) throw error;
+      showMsg('login-msg', 'Check your inbox: we sent you a login link.', 'ok');
+    }
+  } catch (e) {
+    showMsg('login-msg', e.message || 'Login failed.');
+  } finally {
+    $('btn-login').disabled = false;
+  }
+});
+$('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-login').click(); });
+$('btn-logout').addEventListener('click', () => sb.auth.signOut());
+
+/* ===================== TABS ===================== */
+document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('active', x === b));
+  $('tab-dashboard').classList.toggle('hidden', b.dataset.tab !== 'dashboard');
+  $('tab-setup').classList.toggle('hidden', b.dataset.tab !== 'setup');
+  if (b.dataset.tab === 'setup') loadSetup();
+}));
+
+/* ===================== DATA LOAD ===================== */
+async function loadBase() {
+  const [{ data: devs, error: e1 }, { data: st, error: e2 }] = await Promise.all([
+    sb.from('devices').select('id,name,type,source,part_of,controllable,model,essential,confirm_switch,max_switches_per_day,aliases,address,icon,never_auto_on,shiftable,planned_w').is('removed_at', null).order('name')
+      .then((r) => (r.error && /icon|never_auto_on|shiftable|planned_w/.test(r.error.message || '')) ? sb.from('devices').select('id,name,type,source,part_of,controllable,model,essential,confirm_switch,max_switches_per_day,aliases,address').is('removed_at', null).order('name') : r),
+    sb.from('settings').select('*').eq('id', 1).maybeSingle()
+  ]);
+  if (e1) throw new Error('devices: ' + e1.message);
+  if (e2) throw new Error('settings: ' + e2.message);
+  devicesById = Object.fromEntries((devs || []).map((d) => [d.id, d]));
+  settings = st;
+}
+
+async function loadAll() {
+  hideMsg('app-msg');
+  try {
+    await loadBase();
+    setText('h-greet', `${greeting()}${settings?.user_name ? ', ' + settings.user_name : ''}`);
+    setText('avatar', String(settings?.user_name || 'B').trim().charAt(0).toUpperCase());
+    { const nm = String(settings?.user_name || '').trim(); const ue = $('user-email'); ue.title = ue.textContent || ''; ue.textContent = nm ? `Hi, ${nm}!` : 'Hi!'; ue.classList.add('hello'); }
+    await Promise.all([loadPower(), loadUsage(), loadProjection(), loadDays(), loadHours(), loadActivity(), loadAlerts(), loadInsight(), loadBell(), loadGreen(), loadSaved(), loadLearning()]);
+    loadRank().catch(() => {});
+    loadMonths().catch(() => {});
+    setupPlanner(); loadPlans().catch(() => {});
+  } catch (e) {
+    showMsg('app-msg', 'Could not load data. ' + e.message);
+  }
+}
+
+/* ---------- INNERGIE light: icons, scene, gauge, motion ---------- */
+const ICON_NAMES = ['bedroom-lamp-govee','coffee-machine','door-light','fan','globe-lamp','heater','kitchen-appliances','kitchen-light','led-strip',
+  'living-room-lamp','office-desk','office-lamp-wiz','pendant-light','ring-lamp','robot-vacuum','shelf-lamp','smart-bulb','smart-plug','sofa-lamp','tv-desk'];
+const ICONS = { tv_desk: 'tv-desk', office_desk: 'office-desk', heater: 'heater', kitchen: 'kitchen-appliances',
+  living_room: 'living-room-lamp', wiz_office: 'office-lamp-wiz', govee_bed: 'bedroom-lamp-govee', govee_living: 'door-light', sofa_lamp: 'sofa-lamp' };
+function iconKey(dev, fallbackName) {
+  if (dev?.icon && ICON_NAMES.includes(dev.icon)) return dev.icon;
+  if (dev?.id && ICONS[dev.id]) return ICONS[dev.id];
+  const n = String(dev?.name || fallbackName || '').toLowerCase();
+  const g = [['tv', 'tv-desk'], ['heat', 'heater'], ['kitchen', 'kitchen-appliances'], ['coffee', 'coffee-machine'], ['fan', 'fan'], ['vacuum', 'robot-vacuum'],
+    ['strip', 'led-strip'], ['pendant', 'pendant-light'], ['shelf', 'shelf-lamp'], ['globe', 'globe-lamp'], ['ring', 'ring-lamp'], ['door', 'door-light'],
+    ['sofa', 'sofa-lamp'], ['desk', 'office-desk'], ['lamp', 'smart-bulb'], ['light', 'smart-bulb']].find(([k]) => n.includes(k));
+  return g ? g[1] : (dev?.source === 'shelly' ? 'smart-plug' : 'smart-bulb');
+}
+const iconFor = (dev, fallbackName) => `icons/${iconKey(dev, fallbackName)}.webp`;
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+/* numbers count up to their new value (same text format, only the number moves) */
+function countTo(id, text) {
+  const n = $(id); if (!n) return;
+  const m = /^([^\d-]*)(-?[\d,]*\.?\d+)(.*)$/s.exec(text);
+  if (reduceMotion || !m) { n.textContent = text; return; }
+  const to = parseFloat(m[2].replace(/,/g, '')); const dec = (m[2].split('.')[1] || '').length;
+  const from = parseFloat(n.dataset.v || '0'); n.dataset.v = String(to);
+  if (from === to) { n.textContent = text; return; }
+  const t0 = performance.now(), dur = 650;
+  const step = (t) => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    n.textContent = m[1] + (from + (to - from) * e).toLocaleString('en-GB', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m[3];
+    if (p < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+/* scene: the device card on the home picture */
+const scene = { live: [], today: {}, i: 0 };
+function renderScene(animate) {
+  const box = $('scene-card'); if (!box) return;
+  const list = scene.live;
+  if (!list.length) { box.replaceChildren(el('div', { class: 'sub' }, '– No reading available right now.')); return; }
+  scene.i = (scene.i + list.length) % list.length;
+  const d = list[scene.i]; const dev = devicesById[d.id] || Object.values(devicesById).find((x) => x.name === d.device);
+  const hasW = d.power_w !== null && d.power_w !== undefined && d.power_w !== '';
+  const ov = dev && switchOverride[dev.id] && switchOverride[dev.id].until > Date.now() ? switchOverride[dev.id] : null;
+  const state = (ov ? ov.state : d.state) === 'off' ? 'off' : 'on';
+  const t = scene.today[d.device];
+  const fill = () => box.replaceChildren(
+    el('div', { class: 'top' }, el('img', { src: iconFor(dev, d.device), alt: '' }),
+      el('div', {}, el('div', { class: 'n' }, d.device), el('div', { class: 't' }, (d.estimated ? 'Estimated' : 'Measured') + (d.included_in ? ` · part of ${partOfName(d.included_in)}` : '')))),
+    el('dl', {},
+      el('dt', {}, 'Status'), el('dd', {}, el('span', { class: 'st' }, el('span', { class: 'pill ' + state }, state === 'off' ? 'Off' : 'On'),
+        canSwitch(dev) ? switchControl(dev, state === 'on') : el('span', { class: 'muted small', title: 'Not switchable – allow it in Setup → Devices' }, dev?.essential ? 'essential' : ''))),
+      el('dt', {}, 'Power now'), el('dd', {}, state === 'off' ? '0 W' : hasW ? `${num(d.power_w, 1)} W` : 'No reading available'),
+      el('dt', {}, 'Today'), el('dd', {}, t ? `${kwhText(t.kwh)} · ${eur.format(t.cost_eur || 0)}` : '–')),
+    el('div', { class: 'scene-count' }, `${scene.i + 1} of ${list.length} devices`));
+  if (animate && !reduceMotion) { box.classList.add('swap'); setTimeout(() => { fill(); box.classList.remove('swap'); }, 180); } else fill();
+}
+function setGauge(pct, label) {
+  const arc = $('gauge-arc'); if (!arc) return;
+  const v = Math.max(0, Math.min(100, pct || 0));
+  requestAnimationFrame(() => { arc.style.strokeDashoffset = String(100 - v); });
+  if (label != null) countTo('g-value', label);
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const ticks = $('gauge-ticks');
+  if (ticks) for (let k = 0; k <= 40; k++) {
+    const a = Math.PI - (k / 40) * Math.PI, r1 = 92, r2 = k % 5 ? 96 : 99;
+    const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    l.setAttribute('x1', 100 + r1 * Math.cos(a)); l.setAttribute('y1', 104 - r1 * Math.sin(a));
+    l.setAttribute('x2', 100 + r2 * Math.cos(a)); l.setAttribute('y2', 104 - r2 * Math.sin(a)); ticks.append(l);
+  }
+  $('scene-prev')?.addEventListener('click', () => { scene.i--; renderScene(true); });
+  $('scene-next')?.addEventListener('click', () => { scene.i++; renderScene(true); });
+  $('scene-setup')?.addEventListener('click', () => document.querySelector('nav button[data-jump="devices-table"]')?.click());
+  document.querySelectorAll('nav button[data-jump]').forEach((b) => b.addEventListener('click', () =>
+    setTimeout(() => $(b.dataset.jump)?.closest('.card')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' }), 120)));
+  document.querySelectorAll('#tab-dashboard .card, #tab-dashboard .page-head').forEach((c, k) => { c.classList.add('rise'); c.style.setProperty('--i', Math.min(k, 12)); });
+  const hdr = document.querySelector('header');
+  addEventListener('scroll', () => hdr && hdr.classList.toggle('scrolled', scrollY > 8), { passive: true });
+});
+
+function partOfName(id) { return id ? (devicesById[id]?.name || id) : null; }
+
+/* ---------- live power ---------- */
+async function loadPower() {
+  const p = await rpc('get_current_power');
+  const devs = p.devices || [];
+  countTo('k-power', devs.length ? `${num(p.total_w, 0)} W` : '–');
+  setText('k-power-sub', devs.length ? `${devs.length} devices reporting · live` : 'No reading available');
+  setText('h-updated', 'Updated ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' · plugs measured, lamps estimated');
+  scene.live = devs.slice().sort((a, b) => (Number(b.power_w) || 0) - (Number(a.power_w) || 0)); renderScene(false);
+  if (rankPeriod === 'now') loadRank().catch(() => {});
+  setText('live-updated', 'updated ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
+
+  const box = $('live-devices');
+  box.replaceChildren();
+  if (!devs.length) { box.append(el('p', { class: 'muted small' }, '– No reading available. Values return as soon as a device reports.')); return; }
+  const max = Math.max(...devs.map((d) => Number(d.power_w) || 0), 1);
+  for (const d of devs) {
+    const dev = devicesById[d.id] || Object.values(devicesById).find((x) => x.name === d.device);
+    const ov = dev && switchOverride[dev.id] && switchOverride[dev.id].until > Date.now() ? switchOverride[dev.id] : null;
+    const state = ov ? ov.state : d.state;
+    const hasW = d.power_w !== null && d.power_w !== undefined && d.power_w !== '';
+    const w = ov ? (state === 'off' ? 0 : Number(d.power_w) || 0) : Number(d.power_w) || 0;
+    const child = !!d.included_in;
+    const tags = el('span');
+    if (d.estimated) tags.append(el('span', { class: 'tag' }, 'estimated'));
+    if (state === 'off') tags.append(el('span', { class: 'tag' }, 'off'));
+    if (canSwitch(dev) && dev.confirm_switch) tags.append(el('span', { class: 'tag' }, 'asks first'));
+    box.append(el('div', { class: 'dev' + (child ? ' child' : '') },
+      el('div', { class: 'ico' }, el('img', { src: iconFor(dev, d.device), alt: '', loading: 'lazy' })),
+      el('div', {}, el('span', { class: 'name' }, d.device), tags,
+        child ? el('div', { class: 'muted small' }, `part of ${partOfName(d.included_in)} – not added to the total`) : null),
+      el('div', { class: 'watts' + (!ov && !hasW && state !== 'off' ? ' none' : '') }, ov ? 'updating…' : (!hasW && state !== 'off' ? 'No reading available' : `${num(w, 1)} W`)),
+      el('div', { class: 'slot' }, canSwitch(dev) ? switchControl(dev, state === 'on') : null),
+      el('div', { class: 'bar', role: 'presentation' }, el('div', { style: `width:${(w / max) * 100}%` }))
+    ));
+  }
+}
+
+/* ---------- AI insight ---------- */
+function insightLabel(t) {
+  const now = new Date(); const dd = String(now.getDate()).padStart(2, '0') + '.' + String(now.getMonth() + 1).padStart(2, '0') + '.';
+  return String(t || '').startsWith(dd) ? "Today's insight" : `Insight from ${String(t || '').slice(0, 6)} · numbers may have changed since`;
+}
+async function loadInsight() {
+  const box = $('insight');
+  const { data, error } = await sb.rpc('latest_insight');
+  if (error || !data || !Array.isArray(data.tips) || !data.tips.length) { box.classList.add('hidden'); return; }
+  const [top, ...more] = data.tips;
+  const row = el('div', { class: 'row' });
+  if (top.saving_eur_month > 0) row.append(el('span', { class: 'saving' }, `Saves up to ${eur.format(top.saving_eur_month)} a month`));
+  if (top.action) {
+    const btn = el('button', { class: 'btn primary small', type: 'button' }, 'Set it up');
+    btn.addEventListener('click', () => setUpInsight(top, btn));
+    const adj = el('button', { class: 'btn small', type: 'button' }, 'Adjust first');
+    adj.addEventListener('click', () => adjustInsight(top));
+    row.append(btn, adj);
+  }
+  box.replaceChildren(
+    el('div', { class: 'card-head', style: 'margin-bottom:4px' }, el('span', { class: 'muted small' }, insightLabel(data.time_berlin)),
+      el('span', { class: 'muted small' }, `updated ${data.time_berlin}`)),
+    el('div', { class: 'top-title' }, top.title),
+    el('div', { class: 'top-text' }, top.text),
+    row,
+    more.length ? el('ul', {}, ...more.map((m) => el('li', {}, el('strong', {}, m.title + ': '), m.text))) : '');
+  box.classList.remove('hidden');
+}
+
+async function setUpInsight(tip, btn) {
+  const a = tip.action;
+  const dev = devicesById[a.device_id];
+  const name = dev ? dev.name : a.device_id;
+  const what = a.type === 'standby'
+    ? `a standby killer for ${name}: off after ${a.minutes} min below ${a.below_w} W`
+    : `${name} off at ${a.at} every day, only if it uses less than ${a.only_if_below_w} W`;
+  if (dev && (dev.confirm_switch || dev.never_auto_on)) return showMsg('app-msg', `${name} is a sensitive device (ask first). Its power alone can't show whether it is idle, so innergie does not set this up automatically. Create a rule yourself in Automations if you are sure.`);
+  if (!window.confirm(`Create ${what}?\nYou can pause or delete it in Setup → Automations.`)) return;
+  if (dev && dev.confirm_switch && !window.confirm(`${name} normally asks before switching.\nLet this automation switch it without asking?`)) return;
+  btn.disabled = true;
+  const args = a.type === 'standby'
+    ? { p_device: a.device_id, p_type: 'standby', p_action: 'off', p_standby_below_w: a.below_w, p_standby_minutes: a.minutes }
+    : { p_device: a.device_id, p_type: 'schedule', p_action: a.switch || 'off', p_at_time: a.at, p_only_if_below_w: a.only_if_below_w };
+  const { data, error } = await sb.rpc('add_automation', args);
+  btn.disabled = false;
+  if (error) return showMsg('app-msg', error.message);
+  if (data.status !== 'added') return showMsg('app-msg', data.message || 'Not set up.');
+  btn.textContent = 'Set up ✓';
+  btn.disabled = true;
+  showMsg('app-msg', data.message, 'ok');
+}
+
+/* ---------- green hours (GrünstromIndex) ---------- */
+async function loadGreen() {
+  const { data, error } = await sb.rpc('green_hours');
+  if (error || !data || data.status !== 'ok') {
+    setText('gh-text', 'No green-power forecast yet. It is fetched every 3 hours.');
+    { const c = $('h-green'); c.className = 'chip'; c.replaceChildren(el('i'), 'Green power: no forecast'); }
+    $('gh-bars').replaceChildren(); $('gh-axis').replaceChildren();
+    return;
+  }
+  const b = data.best_window;
+  { const lv = data.now?.level; const c = $('h-green'); c.className = 'chip ' + (lv || '');
+    c.replaceChildren(el('i'), lv ? `Green power now: ${{ green: 'high', yellow: 'medium', red: 'low' }[lv]} · ${data.now?.gsi ?? '–'} % renewable` : 'Green power: no forecast');
+    c.title = 'Share of renewable electricity in your region\'s grid right now (GrünstromIndex). Higher = greener. Click for the best hours today.';
+    c.classList.add('clickable'); }
+  const nowTxt = { green: 'Right now: green, a good time for big devices.', yellow: 'Right now: average.', red: 'Right now: little green power. Wait if you can.' }[data.now?.level] || '';
+  $('gh-text').replaceChildren(
+    el('div', { style: 'font-size:17px; font-weight:600; color:var(--text-primary)' }, `Best time: ${b.day} ${b.from}–${b.to}`),
+    el('div', { class: 'small' }, `about ${b.gsi} % renewable power, ${b.co2_g} g CO₂/kWh. ${nowTxt}`));
+  const hours = data.hours || [];
+  const max = Math.max(...hours.map((h) => h.gsi), 1);
+  $('gh-bars').replaceChildren(...hours.map((h) => {
+    const best = h.hour >= b.from && h.hour < b.to && (b.day === 'today' || h.hour < hours[0].hour);
+    return el('div', { class: `gh-bar ${h.level} ${best ? 'best' : ''}`, style: `height:${Math.max(8, Math.round(h.gsi / max * 100))}%`,
+      title: `${h.hour}: ${h.gsi} % renewable, ${h.co2_g} g CO₂/kWh` });
+  }));
+  $('gh-axis').replaceChildren(...hours.filter((_, i) => i % 3 === 0).map((h) => el('span', {}, h.hour)));
+}
+
+/* ---------- saved so far + coverage ---------- */
+async function loadSaved() {
+  const [sv, cv, au] = await Promise.all([sb.rpc('savings_summary'), sb.rpc('energy_coverage'), sb.rpc('list_automations')]);
+  const s = sv.data;
+  if (s && s.switch_offs > 0) {
+    setText('sv-eur', eur.format(s.eur));
+    setText('sv-sub', `${kwhText(s.kwh)} avoided by ${s.switch_offs} automatic switch-off${s.switch_offs === 1 ? '' : 's'} · this month ${eur.format(s.eur_month)}`);
+    setText('sv-since', `since ${s.since}`);
+    $('saved-card').title = s.how;
+  } else {
+    setText('sv-eur', eur.format(0));
+    setText('sv-sub', 'Nothing yet: savings start with the first automatic switch-off.');
+    setText('sv-since', '');
+  }
+  const rules = Array.isArray(au.data) ? au.data : (au.data?.rules || []);
+  const potential = rules.filter((r) => r.active !== false).reduce((t, r) => t + (Number(r.saving_up_to_eur_month) || 0), 0);
+  setText('sv-potential', potential > 0 ? `Your active automations can save up to ${eur.format(potential)} a month.` : 'Tip: a standby killer or night switch-off starts saving right away.');
+  const c = cv.data;
+  if (c && c.percent != null) {
+    setText('cv-text', `about ${c.percent} % of your yearly consumption (${num(c.monitored_kwh_per_year, 0)} of ${num(c.annual_kwh_bill, 0)} kWh).`);
+    $('cv-meter').firstElementChild.style.width = `${c.percent}%`;
+  } else {
+    setText('cv-text', c ? `about ${num(c.monitored_kwh_per_year, 0)} kWh a year. Add your yearly consumption in Setup to see the share.` : '');
+    $('cv-meter').firstElementChild.style.width = '0';
+  }
+}
+
+/* ---------- one primary forecast + habit scenario (audit BUG-01) ---------- */
+const forecast = { primary: null, plan: null, monthEnergy: null, view: 'proj' };
+function renderGauge() {
+  const p = forecast.primary; const budget = Number(settings?.monthly_budget_eur) || 0;
+  if (!p) return;
+  const now = new Date(); const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const elapsed = (now.getDate() - 1 + now.getHours() / 24) / dim;
+  const fee = Number(p.base_fee_month_eur) || 0;
+  const soFar = forecast.monthEnergy == null ? null : forecast.monthEnergy + fee * elapsed;   // same basis as the budget: incl. base fee to date
+  const proj = Number(p.projected_month_eur);
+  const arcP = $('gauge-arc'), arcN = $('gauge-now');
+  if (budget > 0) {
+    const pp = proj / budget * 100, np = soFar == null ? 0 : soFar / budget * 100;
+    const showSel = forecast.view === 'now' && soFar != null ? np : pp;
+    requestAnimationFrame(() => { arcP.style.strokeDashoffset = String(100 - Math.min(100, showSel)); });
+    document.querySelector('.a-gauge')?.classList.toggle('over', showSel > 100);
+    const showNow = forecast.view === 'now' && soFar != null;
+    document.querySelector('.a-gauge')?.classList.toggle('view-now', showNow);
+    document.querySelector('.a-gauge')?.classList.toggle('view-proj', !showNow);
+    countTo('g-value', `${Math.round(showNow ? np : pp)} %`);
+    setText('g-now', showNow ? `${eur.format(soFar)} spent so far` : `${eur.format(proj)} projected by month end`);
+    $('g-label').replaceChildren(showNow
+      ? document.createTextNode(`so far this month: ${eur.format(soFar)} of your ${eur.format(budget)} budget (energy + base fee to date)`)
+      : (pp > 100 ? el('span', { class: 'g-over' }, `⚠ projected ${eur.format(proj)} – over your ${eur.format(budget)} budget`)
+                  : document.createTextNode(`projected ${eur.format(proj)} of your ${eur.format(budget)} budget`)));
+  } else {
+    requestAnimationFrame(() => { arcP.style.strokeDashoffset = '100'; arcN.style.strokeDashoffset = '100'; });
+    countTo('g-value', eur.format(proj)); setText('g-now', soFar == null ? '' : `so far ${eur.format(soFar)}`);
+    setText('g-label', 'projected · set a budget in Setup');
+  }
+}
+function renderForecastCompare() {
+  const p = forecast.primary, plan = forecast.plan, box = $('ln-plan'), g = $('g-scenario');
+  const budget = Number(settings?.monthly_budget_eur) || 0;
+  if (!p || !plan || plan.total_eur_month == null) { if (box && plan?.total_eur_month == null) box.replaceChildren(); if (g) g.textContent = ''; return; }
+  const fee = Number(p.base_fee_month_eur) || 0;
+  const primary = Number(p.projected_month_eur);
+  const scen = Number(plan.total_eur_month) + fee;
+  const crosses = budget > 0 && ((primary <= budget) !== (scen <= budget));
+  box.replaceChildren(
+    el('div', {}, el('strong', {}, `Primary forecast: ${eur.format(primary)}`), el('span', { class: 'muted' }, ` incl. ${eur.format(fee)} base fee · the number the budget gauge, alerts and the assistant use`)),
+    el('div', {}, `Habit-based scenario: ${eur.format(scen)}`, el('span', { class: 'muted' }, ` (${eur.format(plan.total_eur_month)} energy + ${eur.format(fee)} base fee · each hour from your weekday/weekend habits)`)),
+    (plan.low_data_devices || []).length ? el('div', { class: 'muted small' }, `Rough: ${plan.low_data_devices.join(', ')} ${plan.low_data_devices.length > 1 ? 'have' : 'has'} fewer than 3 days of data (${plan.low_data_share_percent ?? 0} % of the scenario).`) : '',
+    crosses ? el('div', { class: 'status warn' }, `⚠ The two estimates disagree about your ${eur.format(budget)} budget – treat the month as uncertain until there is more data.`) : '');
+  if (g) g.textContent = crosses ? `⚠ Habit-based scenario: ${eur.format(scen)} – ${scen > budget ? 'above' : 'below'} budget (rough)` : '';
+}
+
+/* ---------- learning from behaviour ---------- */
+async function loadLearning() {
+  const { data, error } = await sb.rpc('get_habits');
+  if (error || !data) {
+    setText('ln-status', 'Learning is not set up yet (run learning.sql).');
+    return;
+  }
+  const l = data.learning || {};
+  setText('ln-status', `Learning: ${l.days ?? 0} of ${l.target_days ?? 14} days`);
+  setText('ln-note', `${l.weekdays ?? 0} weekdays, ${l.weekend_days ?? 0} weekend days` +
+    (l.stage === 'early' ? ' · early patterns only, so suggestions have low or medium confidence' : ''));
+  setText('ln-since', l.since ? `since ${l.since}` : '');
+  $('ln-meter').firstElementChild.style.width = `${l.percent || 0}%`;
+
+  forecast.plan = data.month_plan || null; renderForecastCompare();
+
+  const list = Array.isArray(data.suggestions) ? data.suggestions : [];
+  if (!list.length) {
+    $('ln-suggestions').replaceChildren(el('p', { class: 'muted small' },
+      l.suggestions_ready ? 'No new habit-based automation to suggest right now.' : 'Suggestions appear once innergie has seen a few days of each kind.'));
+    return;
+  }
+  $('ln-suggestions').replaceChildren(...list.map((sg) => {
+    const ok = el('button', { class: 'btn primary small', type: 'button' }, 'Set it up');
+    const no = el('button', { class: 'btn small', type: 'button' }, 'Not now');
+    const adj = el('button', { class: 'btn small', type: 'button' }, 'Adjust first');
+    adj.addEventListener('click', () => adjustHabit(sg));
+    ok.addEventListener('click', () => acceptHabit(sg, ok, no));
+    no.addEventListener('click', () => dismissHabit(sg, no));
+    return el('div', { style: 'padding:12px 0; border-top:1px solid var(--border)' },
+      el('div', { style: 'font-weight:600' }, `${sg.title} · ${sg.days_text}`),
+      el('div', { class: 'small' }, sg.text_en),
+      el('div', { class: 'row' },
+        el('span', { class: 'saving' }, `about ${eur.format(sg.saving_eur_month)} a month`),
+        el('span', { class: 'muted small' }, `confidence: ${sg.confidence} · ${sg.based_on_days} days`),
+        ok, adj, no));
+  }));
+}
+
+async function acceptHabit(sg, ok, no) {
+  const dev = devicesById[sg.device_id];
+  const what = `${sg.device}: off at ${sg.off_at}${sg.on_at ? `, on at ${sg.on_at}` : ''}, ${sg.days_text}, only if it uses less than ${sg.only_if_below_w} W`;
+  if (!window.confirm(`Create this automation?\n${what}\nYou can pause or delete it in Setup → Automations.`)) return;
+  if (dev && dev.confirm_switch && !window.confirm(`${sg.device} normally asks before switching.\nLet this automation switch it without asking?`)) return;
+  ok.disabled = true; no.disabled = true;
+  const { data, error } = await sb.rpc('accept_habit_suggestion', { p_key: sg.key });
+  if (error) { ok.disabled = false; no.disabled = false; return showMsg('app-msg', error.message); }
+  if (data.status !== 'added') { ok.disabled = false; no.disabled = false; return showMsg('app-msg', data.message || 'Not set up.'); }
+  showMsg('app-msg', data.message, 'ok');
+  loadLearning(); loadAutomations(); loadSaved();
+}
+
+/* ---------- suggestion -> adjust in the rule form -> save (human in the loop) ---------- */
+let pendingHabitKey = null;
+function openPrefilledRule(fill, note) {
+  document.querySelector('nav button[data-jump="rules-list"]')?.click();
+  openRuleForm();
+  $('r-type').value = fill.type; fillRuleDevices();
+  if (devicesById[fill.device_id]) $('r-device').value = fill.device_id;
+  if (fill.type === 'schedule') {
+    $('r-action').value = fill.action || 'off';
+    if (fill.at) $('r-time').value = fill.at;
+    if (Array.isArray(fill.weekdays) && fill.weekdays.length)
+      $('r-days').querySelectorAll('input').forEach((cb) => { cb.checked = fill.weekdays.map(Number).includes(Number(cb.value)); });
+    if (fill.only_if_below_w != null) { $('r-only').checked = true; $('r-only-w').value = String(fill.only_if_below_w); }
+  } else {
+    if (fill.below_w != null) $('r-below').value = String(fill.below_w);
+    if (fill.minutes != null) $('r-minutes').value = String(fill.minutes);
+  }
+  syncRuleForm();
+  $('rule-result').textContent = note; $('rule-result').className = 'test-result';
+  setTimeout(() => $('rule-form').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }), 80);
+}
+function adjustInsight(tip) {
+  const a = tip.action; const dev = devicesById[a.device_id];
+  if (dev && (dev.confirm_switch || dev.never_auto_on)) return showMsg('app-msg', `${dev.name} is a sensitive device (ask first), so innergie does not prepare an automation for it.`);
+  pendingHabitKey = null;
+  openPrefilledRule(a.type === 'standby'
+    ? { type: 'standby', device_id: a.device_id, below_w: a.below_w, minutes: a.minutes }
+    : { type: 'schedule', device_id: a.device_id, action: a.switch || 'off', at: a.at, only_if_below_w: a.only_if_below_w },
+    'Suggested by innergie. Change anything you like, then save.');
+}
+function adjustHabit(sg) {
+  pendingHabitKey = sg.key;
+  openPrefilledRule({ type: 'schedule', device_id: sg.device_id, action: 'off', at: sg.off_at, weekdays: sg.weekdays, only_if_below_w: sg.only_if_below_w },
+    `Suggested from your habits (${sg.confidence} confidence). Change anything you like, then save.`);
+}
+
+async function dismissHabit(sg, no) {
+  no.disabled = true;
+  const { error } = await sb.rpc('dismiss_habit_suggestion', { p_key: sg.key });
+  if (error) { no.disabled = false; return showMsg('app-msg', error.message); }
+  loadLearning();
+}
+
+/* ---------- notification bell (important notices only) ---------- */
+async function loadBell() {
+  const { data, error } = await sb.rpc('list_notifications');
+  if (error || !data) return;
+  const n = Number(data.unread || 0);
+  $('bell-count').textContent = n > 9 ? '9+' : String(n);
+  $('bell-count').classList.toggle('hidden', n === 0);
+  $('bell').setAttribute('aria-label', n ? `Notifications, ${n} new` : 'Notifications');
+  const items = data.items || [];
+  $('bell-list').replaceChildren(...(items.length ? items.map((i) =>
+    el('div', { class: `note ${i.level === 'critical' ? 'critical' : ''} ${i.unread ? '' : 'read'}` },
+      el('div', { class: 't' }, el('span', { class: 'dot', 'aria-hidden': 'true' }), i.title),
+      el('div', { class: 'm' }, i.message || ''),
+      el('div', { class: 'w' }, i.time_berlin)))
+    : [el('div', { class: 'note muted' }, 'No important notices. You only get one for the budget, unusual power use or a failed automation.')]));
+  if (settings) $('push-on').checked = settings.push_enabled !== false;
+}
+$('bell').addEventListener('click', async (e) => {
+  e.stopPropagation();
+  const panel = $('bell-panel');
+  const open = panel.classList.toggle('hidden') === false;
+  $('bell').setAttribute('aria-expanded', String(open));
+  if (open && !$('bell-count').classList.contains('hidden')) {
+    await sb.rpc('mark_notifications_read');
+    $('bell-count').classList.add('hidden');
+    setTimeout(() => loadBell().catch(() => {}), 4000);   // grey out as read after a moment
+  }
+});
+document.addEventListener('click', (e) => {
+  if (!$('bell-panel').classList.contains('hidden') && !$('bell-panel').contains(e.target)) {
+    $('bell-panel').classList.add('hidden'); $('bell').setAttribute('aria-expanded', 'false');
+  }
+});
+$('push-on').addEventListener('change', async (e) => {
+  const on = e.target.checked;
+  const { error } = await sb.from('settings').update({ push_enabled: on }).eq('id', 1);
+  if (error) { e.target.checked = !on; return showMsg('app-msg', 'Could not save: ' + error.message); }
+  if (settings) settings.push_enabled = on;
+  showMsg('app-msg', on ? 'iPhone push is on.' : 'iPhone push is off. Notices still appear in the bell.', 'ok');
+});
+
+/* ---------- chat with the energy agent ---------- */
+let chatBusy = false;
+let chatHistory = [];
+try { chatHistory = JSON.parse(sessionStorage.getItem('innergie-chat') || '[]'); } catch (e) { chatHistory = []; }
+function chatSave() { try { sessionStorage.setItem('innergie-chat', JSON.stringify(chatHistory.slice(-40))); } catch (e) { /* ignore */ } }
+function chatBubble(who, text, extra = '') {
+  const b = el('div', { class: `bubble ${who} ${extra}` }, text);
+  $('chat-log').append(b);
+  $('chat-log').scrollTop = $('chat-log').scrollHeight;
+  return b;
+}
+function chatRender() {
+  $('chat-log').replaceChildren();
+  if (!chatHistory.length) chatBubble('bot', 'Hi! Ask me about your power use, costs and budget, or tell me to switch a device.');
+  chatHistory.forEach((m) => chatBubble(m.who, m.text));
+  $('chat-chips').classList.toggle('hidden', chatHistory.length > 0);
+}
+async function chatSend(text) {
+  text = String(text || '').trim();
+  if (!text || chatBusy) return;
+  chatBusy = true;
+  $('chat-input').value = '';
+  $('chat-chips').classList.add('hidden');
+  chatHistory.push({ who: 'me', text }); chatSave(); chatBubble('me', text);
+  const wait = chatBubble('bot', 'Thinking…', 'wait');
+  let reply;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) throw new Error('Please log in again.');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 90000);
+    const r = await fetch(CHAT_URL, {
+      method: 'POST', signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ message: text }),
+    });
+    clearTimeout(timer);
+    const d = await r.json().catch(() => ({}));
+    reply = d.reply || `Sorry, no answer (error ${r.status}).`;
+  } catch (e) {
+    reply = e.name === 'AbortError' ? 'That took too long. Please try again.' : 'Could not reach the agent. ' + e.message;
+  }
+  wait.remove();
+  chatHistory.push({ who: 'bot', text: reply }); chatSave(); chatBubble('bot', reply);
+  chatBusy = false;
+  $('chat-input').focus();
+  Promise.all([loadPower(), loadActivity()]).catch(() => {});   // a switch may have happened
+}
+$('chat-open').addEventListener('click', () => {
+  $('chat').classList.remove('hidden'); $('chat-open').classList.add('hidden'); chatRender(); $('chat-input').focus();
+});
+$('chat-close').addEventListener('click', () => { $('chat').classList.add('hidden'); $('chat-open').classList.remove('hidden'); $('chat-open').focus(); });
+$('chat-clear').addEventListener('click', () => { chatHistory = []; chatSave(); chatRender(); });
+$('chat-form').addEventListener('submit', (e) => { e.preventDefault(); chatSend($('chat-input').value); });
+$('chat-chips').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => chatSend(b.textContent)));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('chat').classList.contains('hidden')) $('chat-close').click(); });
+
+/* ---------- alerts (budget guard) ---------- */
+async function loadAlerts() {
+  const box = $('alerts');
+  const { data, error } = await sb.rpc('list_alerts');
+  if (error || !Array.isArray(data)) { box.replaceChildren(); return; }
+  box.replaceChildren(...data.map((a) => {
+    const dismiss = el('button', { class: 'btn small', type: 'button', 'aria-label': 'Dismiss this alert' }, 'Dismiss');
+    dismiss.addEventListener('click', async () => {
+      dismiss.disabled = true;
+      const { error: e } = await sb.rpc('dismiss_alert', { p_id: a.id });
+      if (e) { dismiss.disabled = false; return showMsg('app-msg', 'Could not dismiss the alert.'); }
+      loadAlerts();
+    });
+    const lines = String(a.message || '').replace(/^💶\s*/, '').split('\n');
+    return el('div', { class: 'alert-box' + (a.level === 'critical' ? ' critical' : ''), role: 'alert' },
+      el('div', { class: 'msg' }, el('strong', {}, (a.level === 'critical' ? '✕ ' : '⚠ ') + lines[0]),
+        lines.slice(1).join('\n'), el('div', { class: 'muted small', style: 'margin-top:4px' }, `Sent to Telegram ${a.time_berlin}`)),
+      dismiss);
+  }));
+}
+
+/* ---------- activity list ---------- */
+async function loadActivity() {
+  const box = $('activity');
+  const { data, error } = await sb.rpc('list_activity', { p_limit: 15 });
+  if (error) { box.replaceChildren(el('p', { class: 'muted small' }, 'Activity list is not set up yet (run activity.sql).')); return; }
+  if (!data.length) { box.replaceChildren(el('p', { class: 'muted small' }, 'Nothing switched yet.')); return; }
+  box.replaceChildren(...data.map((a) => {
+    const kind = ['refused', 'failed'].includes(a.status) ? ' bad' : (a.status === 'skipped' ? ' muted' : '');
+    let undo = null;
+    if (a.undo_device_id) {
+      undo = el('button', { class: 'btn small', type: 'button', 'aria-label': `Undo: switch ${a.text.split(' switched')[0]} ${a.undo_action}` }, 'Undo');
+      undo.addEventListener('click', () => undoSwitch(a, undo));
+    }
+    return el('div', { class: 'act' + kind },
+      el('span', { class: 'when' }, a.time_berlin),
+      el('span', {}, el('span', { class: 'by' }, a.by), el('span', { class: 'txt' }, a.text)),
+      undo || el('span'));
+  }));
+  collapseList(box, 5, 'activity');
+}
+
+async function undoSwitch(a, btn) {
+  const dev = devicesById[a.undo_device_id];
+  const name = dev ? dev.name : a.undo_device_id;
+  if (!window.confirm(`Undo: switch ${name} ${a.undo_action}?`)) return;
+  btn.disabled = true;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) throw new Error('Please log in again.');
+    const r = await fetch(SWITCH_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ device_id: a.undo_device_id, action: a.undo_action, confirmed: true })
+    });
+    if (r.status === 401) throw new Error('Please log in again.');
+    const res = await r.json().catch(() => ({}));
+    if (res.status === 'done') {
+      switchOverride[a.undo_device_id] = { state: a.undo_action, until: Date.now() + 90 * 1000 };
+      showMsg('app-msg', String(res.message_en || `${name} is now ${a.undo_action}.`).split('\n')[0], 'ok');
+    } else {
+      showMsg('app-msg', res.reason || res.message_en || 'Nothing was switched.');
+    }
+  } catch (e) {
+    showMsg('app-msg', `Could not reach your home (${e.message}). Nothing was switched.`);
+  } finally {
+    btn.disabled = false;
+    loadPower().catch(() => {});
+    loadActivity().catch(() => {});
+  }
+}
+
+/* ---------- switching from the dashboard ---------- */
+const SWITCH_SOURCES = ['shelly', 'wiz', 'govee'];   // Shelly plugs, WiZ and Govee bulbs
+const switchOverride = {};   // id -> { state, until }: shown until the collector has read the plug again
+
+function canSwitch(dev) {
+  return !!dev && dev.controllable && !dev.essential && SWITCH_SOURCES.includes(dev.source);
+}
+
+function switchControl(dev, isOn) {
+  const input = el('input', { type: 'checkbox', role: 'switch', 'aria-label': `${dev.name} on or off` });
+  input.checked = isOn;
+  input.addEventListener('change', () => toggleDevice(dev, input.checked ? 'on' : 'off', input));
+  return el('label', { class: 'switch', title: `Switch ${dev.name} on or off` }, input, el('span'));
+}
+
+async function toggleDevice(dev, action, input) {
+  const wantOn = action === 'on';
+  if (dev.confirm_switch && !window.confirm(`Switch ${dev.name} ${action}?`)) { input.checked = !wantOn; return; }
+  input.disabled = true;
+  hideMsg('app-msg');
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) throw new Error('Please log in again.');
+    const r = await fetch(SWITCH_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ device_id: dev.id, action, confirmed: !!dev.confirm_switch })
+    });
+    if (r.status === 401) throw new Error('Please log in again.');
+    const res = await r.json().catch(() => ({}));
+    if (res.status === 'done') {
+      switchOverride[dev.id] = { state: action, until: Date.now() + 90 * 1000 };
+      showMsg('app-msg', String(res.message_en || `${dev.name} is now ${action}.`).split('\n')[0], 'ok');
+    } else if (res.status === 'no_change') {
+      showMsg('app-msg', res.message_en || `${dev.name} is already ${action}.`, 'ok');
+    } else {
+      input.checked = !wantOn;
+      showMsg('app-msg', res.reason || res.message_en || 'Nothing was switched.');
+    }
+  } catch (e) {
+    input.checked = !wantOn;
+    showMsg('app-msg', `Could not reach your home (${e.message}). Nothing was switched.`);
+  } finally {
+    input.disabled = false;
+    loadPower().catch(() => {});
+    loadActivity().catch(() => {});
+  }
+}
+
+/* ---------- today + month ---------- */
+async function loadUsage() {
+  const [today, month] = await Promise.all([rpc('get_usage', { p_period: 'today' }), rpc('get_usage', { p_period: 'this_month' })]);
+  countTo('k-today', today.total_kwh != null ? eur.format(today.total_cost_eur || 0) : '–');
+  setText('k-today-sub', (today.total_kwh != null ? `${kwhText(today.total_kwh)} · energy cost, no base fee` : 'No reading available') + (today.partial_data && today.first_data_berlin ? ` · data from ${today.first_data_berlin.slice(11)}` : ''));
+  scene.today = Object.fromEntries((today.devices || []).map((d) => [d.device, d])); renderScene(false);
+  countTo('k-month', eur.format(month.total_cost_eur || 0));
+  forecast.monthEnergy = Number(month.total_cost_eur) || 0; renderGauge();
+  setText('k-month-sub', kwhText(month.total_kwh) +
+    (month.partial_data && month.first_data_berlin ? ` · data since ${fmtDay(month.first_data_berlin)}` : '') + ' · without base fee');
+
+  const box = $('today-devices');
+  box.replaceChildren();
+  const devs = today.devices || [];
+  if (!devs.length) { box.append(el('p', { class: 'muted small' }, 'No usage recorded yet today.')); return; }
+  const tbody = el('tbody');
+  for (const d of devs) {
+    tbody.append(el('tr', {},
+      el('td', {}, el('img', { class: 'ico-sm', src: iconFor(Object.values(devicesById).find((x) => x.name === d.device), d.device), alt: '' }), d.device, d.included_in ? el('div', { class: 'muted small' }, `part of ${partOfName(d.included_in)}`) : null),
+      el('td', { class: 'num' }, kwhText(d.kwh)),
+      el('td', { class: 'num' }, eur.format(d.cost_eur || 0))
+    ));
+  }
+  box.append(el('table', {},
+    el('thead', {}, el('tr', {}, el('th', {}, 'Device'), el('th', { class: 'num' }, 'Energy'), el('th', { class: 'num' }, 'Cost'))),
+    tbody,
+    el('tfoot', {}, el('tr', {},
+      el('td', {}, el('strong', {}, 'Total')),
+      el('td', { class: 'num' }, el('strong', {}, kwhText(today.total_kwh))),
+      el('td', { class: 'num' }, el('strong', {}, eur.format(today.total_cost_eur || 0)))))
+  ));
+}
+
+function fmtDay(s) {
+  const d = new Date(s.replace(' ', 'T'));
+  return isNaN(d) ? s : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+/* ---------- projection ---------- */
+async function loadProjection() {
+  const p = await rpc('get_month_projection');
+  if (!p) { setText('k-proj', '–'); setText('k-proj-sub', 'Select a tariff in Setup'); setGauge(0, '–'); setText('g-label', 'Select a tariff in Setup'); return; }
+  forecast.primary = p; renderForecastCompare(); renderGauge();
+  countTo('k-proj', eur.format(p.projected_month_eur));
+  setText('g-period', '· ' + new Date().toLocaleDateString('en-GB', { month: 'long' }));
+  setText('k-proj-sub', `${eur.format(p.projected_low_eur)}–${eur.format(p.projected_high_eur)} · incl. base fee ${eur.format(p.base_fee_month_eur)}`);
+
+  const box = $('k-budget');
+  box.replaceChildren();
+  const conf = String(p.confidence || '');
+  if (!conf.startsWith('normal')) {
+    box.append(el('div', { class: 'status warn' }, '⚠ ' + (conf.startsWith('low') ? 'Rough estimate – less than 3 days of data' : 'Gets more reliable after a full week of data')));
+  }
+  const budget = Number(settings?.monthly_budget_eur);
+  if (budget > 0) {
+    const pct = (p.projected_month_eur / budget) * 100;
+    const kind = pct > 100 ? 'critical' : pct > 85 ? 'warn' : 'good';
+    const icon = kind === 'good' ? '✓' : kind === 'warn' ? '⚠' : '✕';
+    const text = kind === 'critical' ? `Over budget (${eur.format(budget)})` : `${Math.round(pct)}% of your ${eur.format(budget)} budget`;
+    box.append(el('div', { class: 'meter', role: 'presentation' }, el('div', { style: `width:${Math.min(pct, 100)}%;background:var(--${kind === 'good' ? 'series-1' : kind})` })));
+    box.append(el('div', { class: `status ${kind}` }, `${icon} ${text}`));
+  }
+}
+
+/* ---------- charts ---------- */
+const charts = {};
+const noDataMark = { id: 'noDataMark', afterDatasetsDraw(chart) {
+  const ds = chart.data.datasets[0]; const y = chart.scales.y.getPixelForValue(0); const c = chart.ctx;
+  c.save(); c.fillStyle = css('--text-secondary'); c.font = '12px Inter, sans-serif'; c.textAlign = 'center';
+  ds.data.forEach((v, i) => { if (v === null) c.fillText('–', chart.scales.x.getPixelForValue(i), y - 5); });
+  c.restore(); } };
+function barChart(key, canvasId, labels, values, tooltipLines) {
+  const ink = css('--text-secondary'), grid = css('--grid'), color = css('--series-1');
+  if (charts[key]) charts[key].destroy();
+  charts[key] = new Chart($(canvasId), {
+    type: 'bar',
+    plugins: [noDataMark],
+    data: { labels, datasets: [{ data: values, backgroundColor: color, hoverBackgroundColor: css('--terracotta'),
+      borderRadius: { topLeft: 6, topRight: 6 }, borderSkipped: 'start', maxBarThickness: 28, categoryPercentage: 0.8, barPercentage: 0.85 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: reduceMotion ? false : { duration: 800, easing: 'easeOutQuart', delay: (c) => c.type === 'data' && c.mode === 'default' ? c.dataIndex * 18 : 0 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: { displayColors: false, callbacks: { label: (ctx) => tooltipLines(ctx.dataIndex) } }
+      },
+      scales: {
+        x: { grid: { display: false }, border: { color: grid }, ticks: { color: ink, maxRotation: 0, autoSkipPadding: 8 } },
+        y: { beginAtZero: true, grid: { color: grid }, border: { display: false },
+             ticks: { color: ink, maxTicksLimit: 5, callback: (v) => num(v, 2) },
+             title: { display: true, text: 'kWh', color: ink } }
+      }
+    }
+  });
+}
+
+function simpleTable(boxId, head, rows) {
+  const box = $(boxId);
+  box.replaceChildren(el('table', {},
+    el('thead', {}, el('tr', {}, ...head.map((h, i) => el('th', i ? { class: 'num' } : {}, h)))),
+    el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((c, i) => el('td', i ? { class: 'num' } : {}, c)))))
+  ));
+}
+
+async function loadDays() {
+  const res = await rpc('get_daily_usage', { p_days: 7 });
+  const days = res.days || [];
+  const lastIdx = days.length - 1;
+  const labels = days.map((d) => { const dt = new Date(d.date + 'T12:00:00'); return dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }); });
+  barChart('days', 'chart-days', labels, days.map((d) => d.has_data ? Number(d.kwh) : null), (i) => {
+    const d = days[i];
+    if (!d.has_data) return 'No data for this day';
+    const lines = [`${kwhText(d.kwh)} · ${eur.format(d.cost_eur)}`];
+    if (i === lastIdx) lines.push('Today – still running');
+    else if (d.partial_data) lines.push('Partial day – data started later');
+    return lines;
+  });
+  daysState.table = { head: ['Date', 'Energy (kWh)', 'Cost (EUR)', 'Note'], rows: days.map((d, i) => [d.date, d.has_data ? Number(d.kwh) : '', d.has_data ? Number(d.cost_eur) : '', i === lastIdx ? 'today, still running' : d.partial_data ? 'partial day' : d.has_data ? '' : 'no data']) };
+  setView('d', daysState.view);
+  simpleTable('table-days', ['Day', 'Energy', 'Cost'],
+    days.map((d, i) => [labels[i] + (i === lastIdx ? ' (today)' : d.partial_data ? ' (partial)' : ''), d.has_data ? kwhText(d.kwh) : 'no data', d.has_data ? eur.format(d.cost_eur) : '–']));
+}
+
+const PALETTE = ['#914526', '#D3A24A', '#647556', '#3F6F72', '#BD693E', '#8C6B9E', '#4479C7', '#6B5B4B', '#C98B6B', '#2F4B3A'];
+const hoursState = { unit: 'kwh', view: 'chart', sel: new Set(), base: null, byDev: null, table: null };
+const daysState = { view: 'chart', table: null };
+const expanded = {};
+function collapseList(box, n, key) {
+  const items = [...box.children]; if (items.length <= n) return;
+  const extra = items.slice(n); const open = !!expanded[key];
+  extra.forEach((x) => x.classList.toggle('hidden', !open));
+  const b = el('button', { type: 'button', class: 'btn small more-btn', 'data-for': key }, open ? 'Show less' : `Show ${extra.length} more`);
+  b.addEventListener('click', () => { expanded[key] = !expanded[key]; extra.forEach((x) => x.classList.toggle('hidden', !expanded[key]));
+    b.textContent = expanded[key] ? 'Show less' : `Show ${extra.length} more`; });
+  if (/^(OL|UL)$/.test(box.tagName)) { box.parentNode.querySelectorAll(`:scope > .more-btn[data-for="${key}"]`).forEach((x) => x.remove()); box.after(b); }
+  else box.append(b);
+}
+function seg(id, onPick) {
+  $(id)?.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    $(id).querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); onPick(b.dataset.v); }));
+}
+function downloadCsv(name, t) {
+  if (!t) return;
+  const q = (v) => { const x = v == null ? '' : String(v); return /[",\n;]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+  const csv = [t.head, ...t.rows].map((r) => r.map(q).join(',')).join('\n');
+  const a = el('a', { href: URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })), download: name });
+  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function setView(prefix, view) {
+  $(prefix + '-chartbox').classList.toggle('hidden', view !== 'chart');
+  $(prefix === 'h' ? 'table-hours' : 'table-days').classList.toggle('hidden', view !== 'table');
+}
+
+async function loadHours() {
+  const [res, bd] = await Promise.all([rpc('get_hourly_usage', { p_hours: 24 }), sb.rpc('get_hourly_by_device', { p_hours: 24 })]);
+  hoursState.base = res; hoursState.byDev = bd.error ? null : bd.data;
+  if (hoursState.byDev) for (const id of [...hoursState.sel]) if (!hoursState.byDev.devices.some((d) => d.id === id)) hoursState.sel.delete(id);
+  renderHourFilter(); renderHours();
+}
+function renderHourFilter() {
+  const box = $('h-filter'); const bd = hoursState.byDev;
+  if (!bd || !bd.devices.length) { box.replaceChildren(); box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const all = el('button', { type: 'button', class: 'all' + (hoursState.sel.size ? '' : ' on'), 'aria-pressed': String(!hoursState.sel.size) }, 'All devices');
+  all.addEventListener('click', () => { hoursState.sel.clear(); renderHourFilter(); renderHours(); });
+  const chips = bd.devices.map((d, k) => {
+    const on = hoursState.sel.has(d.id);
+    const b = el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': String(on), title: d.part_of ? `Part of ${partOfName(d.part_of)}` : d.name },
+      el('img', { src: iconFor(devicesById[d.id] || d, d.name), alt: '' }), el('i', { style: `background:${PALETTE[k % PALETTE.length]}` }), d.name);
+    b.addEventListener('click', () => { on ? hoursState.sel.delete(d.id) : hoursState.sel.add(d.id); renderHourFilter(); renderHours(); });
+    return b;
+  });
+  box.replaceChildren(all, ...chips);
+}
+function renderHours() {
+  const res = hoursState.base; if (!res) return;
+  const hours = res.hours || []; const lastIdx = hours.length - 1; const u = hoursState.unit;
+  const labels = hours.map((h) => h.hour_berlin.slice(11, 16));
+  const fmt = (v) => v == null ? 'no data' : (u === 'kwh' ? kwhText(v) : eur.format(v));
+  let datasets, table;
+  const sel = hoursState.byDev ? hoursState.byDev.devices.map((d, k) => ({ ...d, color: PALETTE[k % PALETTE.length] })).filter((d) => hoursState.sel.has(d.id)) : [];
+  if (!sel.length) {
+    datasets = [{ label: 'All devices', data: hours.map((h) => h.has_data ? Number(h[u]) : null), backgroundColor: css('--series-1'), hoverBackgroundColor: css('--terracotta') }];
+    table = { head: ['Hour', u === 'kwh' ? 'Energy (kWh)' : 'Cost (EUR)', 'Top device'],
+      rows: hours.map((h) => [h.hour_berlin, h.has_data ? Number(h[u]) : '', Number(h.kwh) > 0 ? (h.top_device || '') : '']) };
+  } else {
+    datasets = sel.map((d) => ({ label: d.name, data: (d[u] || []).map((v) => v == null ? null : Number(v)), backgroundColor: d.color, hoverBackgroundColor: d.color, stack: 's' }));
+    table = { head: ['Hour', ...sel.map((d) => `${d.name} (${u === 'kwh' ? 'kWh' : 'EUR'})`)],
+      rows: hours.map((h, i) => [h.hour_berlin, ...sel.map((d) => (d[u] || [])[i] ?? '')]) };
+  }
+  hoursState.table = table;
+  const ink = css('--text-secondary'), grid = css('--grid');
+  if (charts.hours) charts.hours.destroy();
+  charts.hours = new Chart($('chart-hours'), {
+    type: 'bar', plugins: [noDataMark],
+    data: { labels, datasets: datasets.map((x) => ({ ...x, borderRadius: { topLeft: 6, topRight: 6 }, borderSkipped: 'start', maxBarThickness: 26, categoryPercentage: 0.8, barPercentage: 0.88 })) },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      animation: reduceMotion ? false : { duration: 700, easing: 'easeOutQuart', delay: (c) => c.type === 'data' && c.mode === 'default' ? c.dataIndex * 15 : 0 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false }, tooltip: { callbacks: {
+        label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.raw)}`,
+        afterBody: (items) => { const h = hours[items[0].dataIndex]; const out = [];
+          if (!sel.length && h.top_device && Number(h.kwh) > 0) out.push(`Top device: ${h.top_device}`);
+          if (items[0].dataIndex === lastIdx) out.push('Current hour – still running'); return out; } } } },
+      scales: {
+        x: { stacked: true, grid: { display: false }, border: { color: grid }, ticks: { color: ink, maxRotation: 0, autoSkipPadding: 8 } },
+        y: { stacked: true, beginAtZero: true, grid: { color: grid }, border: { display: false },
+             ticks: { color: ink, maxTicksLimit: 5, callback: (v) => u === 'kwh' ? num(v, 2) : '€' + num(v, 2) },
+             title: { display: true, text: u === 'kwh' ? 'kWh' : '€', color: ink } } } }
+  });
+  simpleTable('table-hours', table.head, table.rows.map((r) => r.map((c, i) => i === 0 ? String(c).slice(11)
+    : typeof c === 'number' ? (u === 'kwh' ? kwhText(c) : eur.format(c)) : (c === '' ? ((sel.length || i === 1) ? 'no data' : '–') : c))));
+  const withData = hours.filter((h) => h.has_data).length;
+  setText('h-note', `${withData} of ${hours.length} hours with readings · ` + (sel.length ? `${sel.length} device${sel.length > 1 ? 's' : ''} stacked · ` : 'All devices · ') + (u === 'kwh' ? 'kWh' : '€ energy cost') + ' per hour · – = no reading');
+  setView('h', hoursState.view);
+}
+
+/* ---------- month by month ---------- */
+const monthState = { unit: 'cost_eur', view: 'chart', sel: new Set(), data: null, table: null };
+async function loadMonths() {
+  const { data, error } = await sb.rpc('get_monthly_usage', { p_months: 12 });
+  if (error || !data) { $('m-summary').replaceChildren(el('div', { class: 'sub' }, 'Month comparison is not set up yet (run monthly.sql).')); return; }
+  monthState.data = data; renderMonthFilter(); renderMonths();
+}
+function renderMonthFilter() {
+  const box = $('m-filter'); const d = monthState.data;
+  if (!d || !d.devices.length) { box.replaceChildren(); return; }
+  const all = el('button', { type: 'button', class: 'all' + (monthState.sel.size ? '' : ' on'), 'aria-pressed': String(!monthState.sel.size) }, 'All devices');
+  all.addEventListener('click', () => { monthState.sel.clear(); renderMonthFilter(); renderMonths(); });
+  box.replaceChildren(all, ...d.devices.map((x, k) => {
+    const on = monthState.sel.has(x.id);
+    const b = el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': String(on) },
+      el('img', { src: iconFor(devicesById[x.id] || x, x.name), alt: '' }), el('i', { style: `background:${PALETTE[k % PALETTE.length]}` }), x.name);
+    b.addEventListener('click', () => { on ? monthState.sel.delete(x.id) : monthState.sel.add(x.id); renderMonthFilter(); renderMonths(); });
+    return b;
+  }));
+}
+function renderMonths() {
+  const d = monthState.data; if (!d) return;
+  const u = monthState.unit, isEur = u === 'cost_eur';
+  const fmt = (v) => v == null ? 'no data' : isEur ? eur.format(v) : kwhText(v);
+  // show from the first month with data (at least the last 3 months)
+  let first = d.months.findIndex((m) => m.kwh != null); if (first < 0) first = d.months.length - 1;
+  first = Math.min(first, d.months.length - 3);
+  const months = d.months.slice(first); const cur = months.length - 1;
+  const labels = months.map((m) => m.label.replace(/ \d{2}(\d{2})$/, " '$1"));
+  const sel = d.devices.map((x, k) => ({ ...x, color: PALETTE[k % PALETTE.length] })).filter((x) => monthState.sel.has(x.id));
+  let datasets, table;
+  if (!sel.length) {
+    const proj = isEur ? d.current?.projected_eur : d.current?.projected_kwh;
+    const soFar = months[cur][u] ?? 0;
+    datasets = [
+      { label: 'Used', data: months.map((m) => m[u] == null ? null : Number(m[u])), backgroundColor: css('--clay'), stack: 's' },
+      { label: 'Projected rest of month', data: months.map((m, i) => i === cur && proj != null ? Math.max(0, Number(proj) - Number(soFar)) : null),
+        backgroundColor: 'rgba(189,105,62,.28)', borderColor: css('--terracotta'), borderWidth: { top: 2, left: 0, right: 0, bottom: 0 }, borderDash: [4, 3], stack: 's' }];
+    table = { head: ['Month', 'Energy (kWh)', 'Cost (EUR)', 'Days with data', 'Note'],
+      rows: months.map((m, i) => [m.month, m.kwh ?? '', m.cost_eur ?? '', m.data_days,
+        i === cur ? `running · projected ${isEur ? eur.format(d.current?.projected_eur ?? 0) : kwhText(d.current?.projected_kwh ?? 0)}` : (m.kwh == null ? 'no data' : (m.data_days < m.days_in_month ? 'partial month' : 'complete month'))]) };
+  } else {
+    datasets = sel.map((x) => ({ label: x.name, data: (x[u] || []).slice(first).map((v) => v == null ? null : Number(v)), backgroundColor: x.color, stack: 's' }));
+    table = { head: ['Month', ...sel.map((x) => `${x.name} (${isEur ? 'EUR' : 'kWh'})`)], rows: months.map((m, i) => [m.month, ...sel.map((x) => (x[u] || [])[first + i] ?? '')]) };
+  }
+  monthState.table = table;
+  const ink = css('--text-secondary'), grid = css('--grid');
+  if (charts.months) charts.months.destroy();
+  charts.months = new Chart($('chart-months'), {
+    type: 'bar', plugins: [noDataMark],
+    data: { labels, datasets: datasets.map((x) => ({ borderRadius: 8, borderSkipped: false, maxBarThickness: 56, categoryPercentage: 0.7, barPercentage: 0.9, ...x })) },
+    options: { responsive: true, maintainAspectRatio: false,
+      animation: reduceMotion ? false : { duration: 800, easing: 'easeOutQuart', delay: (c) => c.type === 'data' && c.mode === 'default' ? c.dataIndex * 40 : 0 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: !sel.length, position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, color: ink, usePointStyle: true } },
+        tooltip: { filter: (it) => it.raw != null, callbacks: { label: (c) => `${c.dataset.label}: ${fmt(c.raw)}`,
+          afterBody: (items) => { const i = items[0].dataIndex; const m = months[i]; const out = [];
+            if (i === cur) out.push(`Still running · ${m.data_days} of ${m.days_in_month} days`);
+            else if (m.kwh != null && m.data_days < m.days_in_month) out.push(`Partial month: ${m.data_days} of ${m.days_in_month} days with data`);
+            return out; } } } },
+      scales: { x: { stacked: true, grid: { display: false }, border: { color: grid }, ticks: { color: ink } },
+        y: { stacked: true, beginAtZero: true, grid: { color: grid }, border: { display: false },
+             ticks: { color: ink, maxTicksLimit: 5, callback: (v) => isEur ? '€' + num(v, 0) : num(v, 0) },
+             title: { display: true, text: isEur ? '€' : 'kWh', color: ink } } } }
+  });
+  simpleTable('table-months', table.head, table.rows.map((r) => r.map((c, i) => i === 0 ? c
+    : typeof c === 'number' && (sel.length || i <= 2) ? ((sel.length ? isEur : i === 2) ? eur.format(c) : kwhText(c)) : (c === '' ? 'no data' : c))));
+  // summary: projection + fair comparison with the same days last month
+  const sp = d.same_period || {}; const boxes = [];
+  if (sel.length) {
+    const soFar = sel.reduce((t, x) => t + (Number((x[u] || [])[first + cur]) || 0), 0);
+    const prev = cur > 0 ? sel.reduce((t, x) => t + (Number((x[u] || [])[first + cur - 1]) || 0), 0) : null;
+    boxes.push(el('div', { class: 'box' }, el('div', { class: 'l' }, `${sel.map((x) => x.name).join(' + ')} · ${months[cur].label} so far`),
+      el('div', { class: 'v' }, isEur ? eur.format(soFar) : kwhText(soFar))));
+    if (prev != null && months[cur - 1].kwh != null) boxes.push(el('div', { class: 'box' }, el('div', { class: 'l' }, `Same devices · whole ${months[cur - 1].label}`),
+      el('div', { class: 'v' }, isEur ? eur.format(prev) : kwhText(prev))));
+    boxes.push(el('div', { class: 'box' }, el('div', { class: 'l' }, 'Projection and same-days comparison'), el('div', { class: 'v', style: 'font-size:14px; padding-top:4px' }, 'Shown for all devices only')));
+    $('m-summary').replaceChildren(...boxes);
+    setText('m-note', `${sel.length} device${sel.length > 1 ? 's' : ''} selected · summary and table show only ${sel.length > 1 ? 'these devices' : 'this device'} · without the base fee · – = no data`);
+    $('m-chartbox').classList.toggle('hidden', monthState.view !== 'chart'); $('table-months').classList.toggle('hidden', monthState.view !== 'table');
+    return;
+  }
+  boxes.push(el('div', { class: 'box' }, el('div', { class: 'l' }, `All monitored devices · ${months[cur].label} so far`),
+    el('div', { class: 'v' }, isEur ? eur.format(sp.this_eur ?? 0) : kwhText(sp.this_kwh ?? 0))));
+  if (d.current?.projected_eur != null) boxes.push(el('div', { class: 'box', title: 'Primary forecast – the same number as the budget gauge' },
+    el('div', { class: 'l' }, 'Projected this month · primary' + (d.current.rough ? ' · rough' : '')),
+    el('div', { class: 'v' }, isEur ? eur.format(d.current.projected_eur_incl_fee ?? d.current.projected_eur) : kwhText(d.current.projected_kwh),
+      isEur && d.current.base_fee_eur ? el('small', {}, `incl. ${eur.format(d.current.base_fee_eur)} base fee`) : '')));
+  if (sp.comparable && (sp.last_eur ?? 0) > 0) {
+    const ch = sp.change_percent ?? 0;
+    boxes.push(el('div', { class: 'box' }, el('div', { class: 'l' }, `Same days last month (${sp.from}–${String(sp.to).slice(0, 6)})`),
+      el('div', { class: 'v' }, isEur ? eur.format(sp.last_eur) : kwhText(sp.last_kwh),
+        el('span', { class: 'delta ' + (ch > 0 ? 'up' : 'down') }, `${ch > 0 ? '▲ +' : '▼ '}${ch} %`))));
+  } else {
+    boxes.push(el('div', { class: 'box' }, el('div', { class: 'l' }, 'Compared with last month'),
+      el('div', { class: 'v', style: 'font-size:14px; padding-top:4px' }, 'Starts in January – data only since 2 Dec, so there is no earlier month to compare yet')));
+  }
+  $('m-summary').replaceChildren(...boxes);
+  setText('m-note', (sel.length ? `${sel.length} device${sel.length > 1 ? 's' : ''} stacked · ` : '') + (isEur ? 'Energy cost' : 'Energy') + ' per month, without the base fee · partial months marked in the table · – = no data');
+  $('m-chartbox').classList.toggle('hidden', monthState.view !== 'chart'); $('table-months').classList.toggle('hidden', monthState.view !== 'table');
+}
+document.addEventListener('DOMContentLoaded', () => {
+  seg('m-unit', (v) => { monthState.unit = v; renderMonths(); });
+  seg('m-view', (v) => { monthState.view = v; renderMonths(); });
+  $('m-csv')?.addEventListener('click', () => downloadCsv(`innergie-months-${new Date().toISOString().slice(0, 10)}.csv`, monthState.table));
+});
+
+/* ---------- planner (human in the loop) ---------- */
+let lastProposal = null;
+function plannerDevices() { return Object.values(devicesById).filter((d) => d.shiftable && canSwitch(d) && !d.never_auto_on); }
+function setupPlanner() {
+  const devs = plannerDevices(); const sel = $('pl-device'); if (!sel) return;
+  const keep = sel.value;
+  sel.replaceChildren(...devs.map((d) => el('option', { value: d.id }, d.name)));
+  if (devs.some((d) => d.id === keep)) sel.value = keep;
+  $('pl-plan').disabled = !devs.length;
+  setText('pl-hint', devs.length ? '' : 'No device is marked as shiftable yet. In Setup → Devices tick "Shiftable" for a device whose timing does not matter, e.g. a charger or the washing machine.');
+  if (!$('pl-deadline').value) { const t = new Date(Date.now() + 3 * 3600e3); t.setMinutes(0, 0, 0);
+    $('pl-deadline').value = new Date(t.getTime() - t.getTimezoneOffset() * 60e3).toISOString().slice(0, 16); }
+  setText('pl-limit', `Home limit for planned runs: ${num(settings?.max_home_w ?? 3000, 0)} W (planned runs never push the expected total above it) · fixed price: shifting saves CO₂, not money.`);
+}
+async function makePlan() {
+  const b = $('pl-plan'); b.disabled = true; b.textContent = 'Planning…';
+  const deadline = $('pl-deadline').value ? new Date($('pl-deadline').value).toISOString() : null;
+  const { data, error } = await sb.rpc('plan_run', { p_device: $('pl-device').value, p_duration_min: Number($('pl-duration').value), p_deadline: deadline, p_channel: 'dashboard' });
+  b.disabled = false; b.textContent = 'Plan it';
+  if (error) return showMsg('app-msg', error.message);
+  showProposal(data);
+  loadPlans();
+}
+function showProposal(p) {
+  const box = $('pl-proposal'); lastProposal = p; box.classList.remove('hidden');
+  if (!p || p.status !== 'proposed') { box.replaceChildren(el('div', { class: 't' }, 'No plan'), el('div', {}, p?.reason || 'Something went wrong.')); return; }
+  const ok = el('button', { class: 'btn primary', type: 'button' }, 'Approve plan');
+  const no = el('button', { class: 'btn', type: 'button' }, 'Reject');
+  ok.addEventListener('click', () => approvePlan(p.plan_id, ok, no));
+  no.addEventListener('click', async () => { no.disabled = ok.disabled = true; await sb.rpc('reject_plan', { p_id: p.plan_id }); box.classList.add('hidden'); loadPlans(); });
+  box.replaceChildren(
+    el('div', { class: 't' }, 'Proposed plan · waiting for your approval'),
+    el('div', { class: 'w' }, `${p.device}: ${p.start_berlin.slice(7)}–${p.end_berlin.slice(7)}`, el('span', { class: 'muted small' }, ` · ${p.start_berlin.slice(0, 6)}`)),
+    el('div', { class: 'cmp' },
+      el('span', {}, `🌿 ${p.green_pct} % green power`), el('span', {}, `now: ${p.now_green_pct} %`),
+      p.already_green ? el('span', {}, 'already one of the greenest times') : el('span', {}, `≈ ${num(p.co2_saved_g, 0)} g CO₂ saved`), el('span', {}, `≈ ${kwhText(p.expected_kwh)}`)),
+    el('div', { class: 'sub', style: 'margin-bottom:12px' }, 'With your fixed price it costs the same – the benefit is less CO₂. innergie switches it on and off at these times and reports the result.'),
+    el('div', { class: 'acts' }, ok, no));
+}
+async function approvePlan(id, ok, no) {
+  ok.disabled = true; if (no) no.disabled = true; ok.textContent = 'Approving…';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) throw new Error('Please log in again.');
+    const r = await fetch(PLAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ plan_id: id }) });
+    if (r.status === 401) throw new Error('Please log in again.');
+    const res = await r.json().catch(() => ({}));
+    if (res.status !== 'approved') throw new Error(res.message || 'Could not approve the plan.');
+    showMsg('app-msg', res.message, 'ok'); $('pl-proposal').classList.add('hidden');
+    ok.textContent = 'Approved';
+  } catch (e) { ok.disabled = false; if (no) no.disabled = false; ok.textContent = 'Approve'; showMsg('app-msg', e.message); }
+  loadPlans(); loadActivity().catch(() => {});
+}
+const PLAN_STATUS = { proposed: 'waiting for approval', approved: 'approved · scheduled', running: 'running now', done: 'done', rejected: 'rejected', cancelled: 'cancelled', expired: 'expired', failed: 'failed' };
+async function loadPlans() {
+  const box = $('pl-list'); if (!box) return;
+  const { data, error } = await sb.rpc('list_plans', { p_limit: 10 });
+  if (error) { box.replaceChildren(el('p', { class: 'sub' }, 'Planner is not set up yet (run planner.sql).')); return; }
+  const rows = (data || []).filter((p) => p.status !== 'expired').slice(0, 4);
+  if (!rows.length) { box.replaceChildren(); return; }
+  box.replaceChildren(...rows.map((p) => {
+    const dev = devicesById[p.device_id];
+    const cancel = ['approved', 'proposed'].includes(p.status) ? el('button', { class: 'btn small', type: 'button' }, p.status === 'proposed' ? 'Reject' : 'Cancel') : null;
+    if (cancel) cancel.addEventListener('click', async () => { if (!window.confirm(`${p.status === 'proposed' ? 'Reject' : 'Cancel'} the plan for ${p.device}?`)) return; await sb.rpc('reject_plan', { p_id: p.id }); loadPlans(); });
+    const approve = p.status === 'proposed' ? el('button', { class: 'btn small primary', type: 'button' }, 'Approve') : null;
+    if (approve) approve.addEventListener('click', () => { if (window.confirm(`Approve: ${p.device} runs ${p.start_berlin}–${p.end_berlin}?`)) approvePlan(p.id, approve, cancel); });
+    return el('div', { class: 'plan-row' },
+      el('img', { src: iconFor(dev, p.device), alt: '', onerror: "this.onerror=null; this.style.visibility='hidden'" }),
+      el('div', {}, el('strong', {}, p.device), ` ${p.start_berlin}–${p.end_berlin}`),
+      el('div', { style: 'display:flex; gap:8px; align-items:center' }, el('span', { class: 'st-pill ' + p.status }, PLAN_STATUS[p.status] || p.status), approve || '', cancel || ''),
+      el('div', { class: 'r' }, p.result?.message || ((p.green_pct ?? 0) - (p.now_green_pct ?? 0) < 3
+        ? `Planned at about ${p.green_pct} % green power – it was already one of the greenest times`
+        : `Planned: about ${p.green_pct} % green power (now ${p.now_green_pct} %), ≈ ${num(p.co2_saved_g, 0)} g CO₂ less`)));
+  }));
+  collapseList(box, 3, 'plans');
+}
+document.addEventListener('DOMContentLoaded', () => { $('pl-plan')?.addEventListener('click', () => makePlan().catch((e) => showMsg('app-msg', e.message))); });
+
+/* ---------- top devices ---------- */
+let rankPeriod = 'today';
+async function loadRank() {
+  const box = $('rank-list'); if (!box) return;
+  box.parentNode.querySelectorAll(':scope > .more-btn[data-for="rank"]').forEach((x) => x.remove());
+  let items, total, unitNow = rankPeriod === 'now';
+  if (unitNow) {
+    items = scene.live.map((d) => ({ device: d.device, id: d.id, w: Number(d.power_w) || 0, included_in: d.included_in, state: d.state }))
+      .filter((d) => d.state !== 'off').sort((a, b) => b.w - a.w);
+    total = items.filter((d) => !d.included_in).reduce((t, d) => t + d.w, 0);
+  } else {
+    const r = await rpc('get_usage', { p_period: rankPeriod });
+    items = (r.devices || []).slice().sort((a, b) => (b.cost_eur || 0) - (a.cost_eur || 0)); total = Number(r.total_cost_eur) || 0;
+  }
+  if (!items.length) { box.replaceChildren(el('li', { class: 'sub' }, '– No reading available for this period.')); setText('rank-note', ''); return; }
+  const max = Math.max(...items.map((d) => unitNow ? d.w : (d.cost_eur || 0)), 1e-9);
+  box.replaceChildren(...items.map((d, k) => {
+    const dev = devicesById[d.id] || Object.values(devicesById).find((x) => x.name === d.device);
+    const v = unitNow ? d.w : (d.cost_eur || 0);
+    const share = total > 0 && !d.included_in ? Math.round(v / total * 100) : null;
+    return el('li', { class: 'item' },
+      el('span', { class: 'no' }, String(k + 1)),
+      el('span', { class: 'ic' }, el('img', { src: iconFor(dev, d.device), alt: '' })),
+      el('span', { class: 'nm' }, d.device, d.included_in ? el('small', {}, `part of ${partOfName(d.included_in)} · not counted twice`) : (share != null ? el('small', {}, `${share} % of ${unitNow ? 'power now' : 'cost'}`) : '')),
+      el('span', { class: 'val' }, unitNow ? el('b', {}, `${num(d.w, 1)} W`) : el('b', {}, eur.format(d.cost_eur || 0)), unitNow ? '' : el('small', {}, kwhText(d.kwh))),
+      el('span', { class: 'bar', role: 'presentation' }, el('div', { style: `width:${Math.max(2, v / max * 100)}%` })));
+  }));
+  collapseList(box, 5, 'rank');
+  setText('rank-note', unitNow ? 'Live power right now, measured plugs and estimated lamps.' : 'Ranked by energy cost, without the monthly base fee.');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  seg('h-unit', (v) => { hoursState.unit = v; renderHours(); });
+  seg('h-view', (v) => { hoursState.view = v; setView('h', v); });
+  seg('d-view', (v) => { daysState.view = v; setView('d', v); });
+  seg('rk-period', (v) => { rankPeriod = v; loadRank().catch(() => {}); });
+  seg('g-view', (v) => { forecast.view = v; renderGauge(); });
+  $('h-csv')?.addEventListener('click', () => downloadCsv(`innergie-last-24-hours-${new Date().toISOString().slice(0, 10)}.csv`, hoursState.table));
+  $('d-csv')?.addEventListener('click', () => downloadCsv(`innergie-last-7-days-${new Date().toISOString().slice(0, 10)}.csv`, daysState.table));
+  $('h-green')?.addEventListener('click', () => $('green-card')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }));
+  $('bell')?.addEventListener('click', () => { const r = $('bell').getBoundingClientRect(), p = $('bell-panel');
+    p.style.top = `${Math.round(r.bottom + 10)}px`; p.style.right = `${Math.max(12, Math.round(innerWidth - r.right - 8))}px`; p.style.left = 'auto'; });
+  document.querySelector('nav button[data-tab="dashboard"]')?.addEventListener('click', () => scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }));
+});
+
+/* ---------- refresh timers ---------- */
+let tPower = null, tAll = null;
+function startTimers() {
+  stopTimers();
+  tPower = setInterval(() => { if (!document.hidden && isDashboard()) { loadPower().catch(() => {}); loadBell().catch(() => {}); loadPlans().catch(() => {}); } }, 60 * 1000);
+  tAll = setInterval(() => { if (!document.hidden && isDashboard()) loadAll(); }, 5 * 60 * 1000);
+}
+function stopTimers() { clearInterval(tPower); clearInterval(tAll); }
+function isDashboard() { return !$('tab-dashboard').classList.contains('hidden'); }
+
+/* ===================== SETUP ===================== */
+let tariffData = [];  // providers with tariffs for the current postcode
+
+async function loadSetup() {
+  hideMsg('app-msg');
+  try {
+    await loadBase();
+    const s = settings || {};
+    $('s-name').value = s.user_name || '';
+    $('s-lang').value = s.language || 'auto';
+    $('s-plz').value = s.postcode || '';
+    $('s-city').value = s.city || '';
+    $('s-budget').value = s.monthly_budget_eur ?? '';
+    $('s-annual').value = s.annual_kwh ?? '';
+    renderDevices();
+    loadAutomations();
+    if (/^\d{5}$/.test(s.postcode || '')) await loadTariffs(s.postcode, s.selected_tariff_id);
+  } catch (e) {
+    showMsg('app-msg', 'Could not load settings. ' + e.message);
+  }
+}
+
+function renderDevices() {
+  const devs = Object.values(devicesById);
+  const rows = devs.map((d) => {
+    const plug = SWITCH_SOURCES.includes(d.source);
+    return el('tr', {},
+      el('td', {}, iconPicker(d), nameInput(d), aliasInput(d), shiftToggle(d), el('div', { class: 'muted small', style: 'margin-top:4px' },
+        [d.type, d.source, d.source === 'shelly' ? 'measured' : 'estimated', d.part_of ? `part of ${partOfName(d.part_of)}` : null].filter(Boolean).join(' · '))),
+      el('td', {}, plug ? settingSwitch(d, 'controllable') : el('span', { class: 'muted small' }, 'not yet')),
+      el('td', {}, plug ? settingSwitch(d, 'confirm_switch') : '–'),
+      el('td', { class: 'num' }, plug ? limitInput(d) : '–'),
+      el('td', {}, plug ? settingSwitch(d, 'essential') : '–'),
+      el('td', {}, removeButton(d)));
+  });
+  $('devices-table').replaceChildren(el('table', {},
+    el('thead', {}, el('tr', {}, el('th', {}, 'Device'), el('th', {}, 'Switchable'), el('th', {}, 'Ask first'),
+      el('th', { class: 'num' }, 'Max/day'), el('th', {}, 'Essential'), el('th', {}, ''))),
+    el('tbody', {}, ...rows)));
+}
+
+const SETTING_LABEL = { controllable: 'switchable', confirm_switch: 'ask first', essential: 'essential' };
+
+function settingSwitch(dev, field) {
+  const input = el('input', { type: 'checkbox', role: 'switch', 'aria-label': `${dev.name}: ${SETTING_LABEL[field]}` });
+  input.checked = !!dev[field];
+  input.addEventListener('change', async () => {
+    const on = input.checked;
+    if (field === 'controllable' && on && !window.confirm(`Allow the agent, the dashboard and automations to switch ${dev.name}?`)) { input.checked = false; return; }
+    if (field === 'essential' && on && !window.confirm(`Mark ${dev.name} as essential? It will never be switched.`)) { input.checked = false; return; }
+    if (field === 'confirm_switch' && !on && !window.confirm(`Switch ${dev.name} without asking first?`)) { input.checked = true; return; }
+    input.disabled = true;
+    const ok = await saveDeviceSetting(dev, { [field]: on });
+    if (!ok) input.checked = !on;
+    input.disabled = false;
+  });
+  return el('label', { class: 'switch' }, input, el('span'));
+}
+
+const ICON_LABELS = { 'bedroom-lamp-govee': 'Bedroom lamp (Govee)', 'office-lamp-wiz': 'Desk lamp (WiZ)', 'tv-desk': 'TV / TV desk', 'led-strip': 'LED strip' };
+const iconLabel = (k) => ICON_LABELS[k] || k.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+let addIcon = null;   // icon chosen in "+ Add device" (null = suggest from the name)
+function syncAddIcon() {
+  const k = addIcon || iconKey({ name: $('a-name').value, source: $('a-type').value });
+  $('a-icon-img').src = `icons/${k}.webp`;
+  $('a-icon-name').textContent = iconLabel(k) + (addIcon ? '' : ' (suggested)');
+}
+let iconPick = null;
+function openIconPicker(current, onPick) {
+  iconPick = onPick;
+  $('icon-grid').replaceChildren(...ICON_NAMES.map((k) => {
+    const b = el('button', { type: 'button', class: 'icon-opt' + (k === current ? ' sel' : ''), role: 'option', 'aria-selected': String(k === current), title: iconLabel(k) },
+      el('img', { src: `icons/${k}.webp`, alt: '' }), el('span', {}, iconLabel(k)));
+    b.addEventListener('click', () => { $('icon-dialog').close(); if (iconPick) iconPick(k); });
+    return b;
+  }));
+  $('icon-dialog').showModal();
+  ($('icon-grid').querySelector('.sel') || $('icon-grid').firstElementChild)?.focus();
+}
+document.addEventListener('DOMContentLoaded', () => {
+  $('icon-close')?.addEventListener('click', () => $('icon-dialog').close());
+  $('icon-dialog')?.addEventListener('click', (e) => { if (e.target === $('icon-dialog')) $('icon-dialog').close(); });
+});
+function iconPicker(dev) {
+  const img = el('img', { src: iconFor(dev), alt: '' });
+  const b = el('button', { type: 'button', class: 'icon-btn only', 'aria-label': `Change the icon of ${dev.name}`, title: 'Change icon' }, img, el('span', { class: 'edit', 'aria-hidden': 'true' }, '✎'));
+  b.addEventListener('click', () => openIconPicker(iconKey(dev), async (k) => {
+    const before = dev.icon; img.src = `icons/${k}.webp`;
+    if (!(await saveDeviceSetting(dev, { icon: k }))) { dev.icon = before; img.src = iconFor(dev); return; }
+    loadPower().catch(() => {}); loadUsage().catch(() => {});
+  }));
+  return el('div', { class: 'icon-pick' }, b);
+}
+
+function nameInput(dev) {
+  const input = el('input', { class: 'name-input', maxlength: '40', 'aria-label': `Name of ${dev.name}` });
+  input.value = dev.name;
+  input.addEventListener('change', async () => {
+    const name = input.value.trim();
+    if (!name) { input.value = dev.name; return showMsg('app-msg', 'A device needs a name.'); }
+    if (Object.values(devicesById).some((x) => x.id !== dev.id && x.name.toLowerCase() === name.toLowerCase())) {
+      input.value = dev.name; return showMsg('app-msg', `"${name}" is already used by another device.`);
+    }
+    if (!(await saveDeviceSetting(dev, { name }))) input.value = dev.name;
+  });
+  return input;
+}
+
+function shiftToggle(dev) {
+  const cb = el('input', { type: 'checkbox' }); cb.checked = !!dev.shiftable;
+  cb.disabled = !!dev.never_auto_on || !!dev.essential;
+  cb.addEventListener('change', async () => {
+    if (!(await saveDeviceSetting(dev, { shiftable: cb.checked }))) { cb.checked = !cb.checked; return; }
+    dev.shiftable = cb.checked; setupPlanner();
+  });
+  return el('label', { class: 'shift-tog', title: 'Timing does not matter (charger, washing machine): the planner may move it to the greenest hours' }, cb,
+    dev.never_auto_on ? 'Shiftable – not possible (never switched on automatically)' : 'Shiftable (planner may move it to green hours)');
+}
+
+function aliasInput(dev) {
+  const input = el('input', { class: 'alias-input', maxlength: '200', placeholder: 'Nicknames, comma separated (e.g. couch light, Sofalampe)',
+    'aria-label': `Nicknames for ${dev.name}` });
+  input.value = (dev.aliases || []).join(', ');
+  input.addEventListener('change', async () => {
+    const aliases = [...new Set(input.value.split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 10);
+    if (!(await saveDeviceSetting(dev, { aliases }))) input.value = (dev.aliases || []).join(', ');
+    else input.value = aliases.join(', ');
+  });
+  return input;
+}
+
+function limitInput(dev) {
+  const input = el('input', { class: 'num', type: 'number', min: '1', max: '200', step: '1', inputmode: 'numeric', 'aria-label': `${dev.name}: switches per day` });
+  input.value = dev.max_switches_per_day ?? 20;
+  input.addEventListener('change', async () => {
+    const n = parseInt(input.value, 10);
+    if (!(n >= 1 && n <= 200)) { showMsg('app-msg', 'The daily limit must be between 1 and 200.'); input.value = dev.max_switches_per_day; return; }
+    if (!(await saveDeviceSetting(dev, { max_switches_per_day: n }))) input.value = dev.max_switches_per_day;
+  });
+  return input;
+}
+
+/* ---------- add a device ---------- */
+let lastTest = null;   // the inputs of the last successful test: Save only for exactly these
+
+async function deviceTools(payload) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Error('Please log in again.');
+  const r = await fetch(DEVICE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify(payload)
+  });
+  if (r.status === 401) throw new Error('Please log in again.');
+  const res = await r.json().catch(() => ({}));
+  if (!r.ok && !res.message) throw new Error(`The home server answered ${r.status}.`);
+  return res;
+}
+
+function addFormValues() {
+  const type = $('a-type').value;
+  let address = $('a-address').value.trim(), model = null;
+  if (type === 'govee') {
+    const opt = $('a-govee').selectedOptions[0];
+    address = opt ? opt.value : '';
+    model = opt ? opt.dataset.model || null : null;
+  }
+  const watts = toNumber($('a-watts').value);
+  return {
+    type, address, model,
+    name: $('a-name').value.trim(),
+    aliases: [...new Set($('a-aliases').value.split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 10),
+    rated_watts: type === 'shelly' ? null : watts,
+    part_of: $('a-partof').value || null
+  };
+}
+
+function setTestResult(text, kind) {
+  const t = $('test-result');
+  t.textContent = text;
+  t.className = 'test-result' + (kind ? ' ' + kind : '');
+}
+
+function resetTest() {
+  lastTest = null;
+  $('btn-save-device').disabled = true;
+  setTestResult('', '');
+}
+
+function syncAddForm() {
+  const type = $('a-type').value;
+  $('a-address-box').classList.toggle('hidden', type === 'govee');
+  $('a-govee-box').classList.toggle('hidden', type !== 'govee');
+  $('a-watts-box').classList.toggle('hidden', type === 'shelly');
+  resetTest();
+}
+
+function openAddForm() {
+  const plugs = Object.values(devicesById).filter((d) => d.source === 'shelly');
+  $('a-partof').replaceChildren(el('option', { value: '' }, 'Not on one of my plugs'),
+    ...plugs.map((d) => el('option', { value: d.id }, d.name)));
+  ['a-address', 'a-name', 'a-aliases', 'a-watts'].forEach((id) => { $(id).value = ''; });
+  addIcon = null; syncAddIcon();
+  $('add-form').classList.remove('hidden');
+  syncAddForm();
+  $('a-type').focus();
+}
+
+$('btn-add-device').addEventListener('click', openAddForm);
+$('btn-cancel-device').addEventListener('click', () => { $('add-form').classList.add('hidden'); resetTest(); });
+$('a-type').addEventListener('change', () => { syncAddForm(); syncAddIcon(); });
+$('a-name').addEventListener('input', syncAddIcon);
+$('a-icon-btn').addEventListener('click', () => openIconPicker(addIcon || iconKey({ name: $('a-name').value, source: $('a-type').value }), (k) => { addIcon = k; syncAddIcon(); }));
+['a-address', 'a-govee', 'a-watts'].forEach((id) => $(id).addEventListener('input', resetTest));
+$('a-govee').addEventListener('change', () => {
+  resetTest();
+  const opt = $('a-govee').selectedOptions[0];
+  if (opt && opt.value && !$('a-name').value.trim()) $('a-name').value = opt.dataset.name || '';
+});
+
+$('btn-govee-load').addEventListener('click', async () => {
+  const btn = $('btn-govee-load');
+  btn.disabled = true;
+  setTestResult('Loading your Govee lamps…', '');
+  try {
+    const res = await deviceTools({ action: 'govee_list' });
+    if (res.status !== 'ok') throw new Error(res.message || 'Could not load your Govee lamps.');
+    const known = new Set(Object.values(devicesById).map((d) => d.address));
+    const lamps = (res.lamps || []).filter((l) => !known.has(l.device));
+    $('a-govee').replaceChildren(
+      el('option', { value: '' }, lamps.length ? 'Choose a lamp…' : 'All your Govee lamps are already added'),
+      ...lamps.map((l) => { const o = el('option', { value: l.device }, `${l.name} (${l.model})`); o.dataset.model = l.model; o.dataset.name = l.name; return o; }));
+    setTestResult(lamps.length ? `${lamps.length} new lamp(s) found.` : '', '');
+  } catch (e) {
+    setTestResult(e.message, 'bad');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function checkAddForm(v) {
+  if (v.type !== 'govee' && !/^\d{1,3}(\.\d{1,3}){3}$/.test(v.address)) return 'Enter the IP address, e.g. 192.168.1.155.';
+  if (v.type === 'govee' && !v.address) return 'Load your Govee lamps and choose one.';
+  if (v.type !== 'shelly' && !(v.rated_watts >= 1 && v.rated_watts <= 200)) return 'Enter the bulb watts (1 to 200).';
+  return '';
+}
+
+$('btn-test-device').addEventListener('click', async () => {
+  const v = addFormValues();
+  const problem = checkAddForm(v);
+  if (problem) return setTestResult(problem, 'bad');
+  const btn = $('btn-test-device');
+  btn.disabled = true;
+  resetTest();
+  setTestResult('Testing… your home server is asking the device.', '');
+  try {
+    const res = await deviceTools({ action: 'test', ...v });
+    if (res.ok) {
+      lastTest = JSON.stringify([v.type, v.address, v.model, v.rated_watts]);
+      $('btn-save-device').disabled = false;
+      setTestResult(res.message + ' You can save it now.', 'ok');
+    } else {
+      setTestResult(res.message || 'The test did not work.', 'bad');
+    }
+  } catch (e) {
+    setTestResult(`Could not reach your home (${e.message}).`, 'bad');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('btn-save-device').addEventListener('click', async () => {
+  const v = addFormValues();
+  if (!v.name) return setTestResult('Give the device a name.', 'bad');
+  if (lastTest !== JSON.stringify([v.type, v.address, v.model, v.rated_watts])) { resetTest(); return setTestResult('Test the connection again first.', 'bad'); }
+  const btn = $('btn-save-device');
+  btn.disabled = true;
+  setTestResult('Testing again and saving…', '');
+  try {
+    const res = await deviceTools({ action: 'add', ...v });
+    if (res.status === 'added') {
+      $('add-form').classList.add('hidden');
+      resetTest();
+      await loadBase();
+      const added = Object.values(devicesById).find((d) => d.name.toLowerCase() === v.name.toLowerCase());
+      const icon = addIcon || iconKey({ name: v.name, source: v.type });
+      if (added && added.icon !== icon) {
+        const { error } = await sb.from('devices').update({ icon }).eq('id', added.id);
+        if (!error) added.icon = icon;
+      }
+      renderDevices();
+      showMsg('app-msg', res.message || `${v.name} was added.`, 'ok');
+    } else {
+      btn.disabled = false;
+      setTestResult(res.message || 'The device was not saved.', 'bad');
+    }
+  } catch (e) {
+    btn.disabled = false;
+    setTestResult(`Could not reach your home (${e.message}). Nothing was saved.`, 'bad');
+  }
+});
+
+/* ---------- remove a device ---------- */
+let removing = null;
+
+function removeButton(dev) {
+  const b = el('button', { class: 'btn link', type: 'button', 'aria-label': `Remove ${dev.name}` }, 'Remove');
+  b.addEventListener('click', () => {
+    removing = dev;
+    $('remove-title').textContent = `Remove ${dev.name}?`;
+    $('remove-text').textContent = 'It stops being read and can no longer be switched. Its switching log stays.';
+    $('remove-dialog').querySelector('input[value="keep"]').checked = true;
+    $('remove-dialog').showModal();
+  });
+  return b;
+}
+
+$('btn-remove-cancel').addEventListener('click', () => $('remove-dialog').close());
+$('btn-remove-confirm').addEventListener('click', async () => {
+  if (!removing) return;
+  const keep = $('remove-dialog').querySelector('input[name="keep"]:checked').value === 'keep';
+  const btn = $('btn-remove-confirm');
+  btn.disabled = true;
+  try {
+    const { data, error } = await sb.rpc('remove_device', { p_id: removing.id, p_keep_history: keep });
+    if (error) throw error;
+    if (data.status !== 'removed') throw new Error(data.message || 'Not removed.');
+    $('remove-dialog').close();
+    await loadBase();
+    renderDevices();
+    showMsg('app-msg', data.message + (data.rules_paused ? ` ${data.rules_paused} automation rule(s) were paused.` : ''), 'ok');
+  } catch (e) {
+    showMsg('app-msg', `Could not remove ${removing.name}: ${e.message}`);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* ---------- automations ---------- */
+const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+async function loadAutomations() {
+  const { data, error } = await sb.rpc('list_automations');
+  if (error) { $('rules-list').replaceChildren(el('p', { class: 'muted small' }, 'Automations are not set up yet (run automations.sql).')); return; }
+  $('auto-paused').checked = !!data.paused;
+  $('auto-notify').checked = data.notify !== false;
+  renderRules(data.rules || []);
+}
+
+function renderRules(rules) {
+  const box = $('rules-list');
+  if (!rules.length) { box.replaceChildren(el('p', { class: 'muted small' }, 'No automations yet. Add one, e.g. the TV Desk standby killer.')); return; }
+  box.replaceChildren(...rules.map((r) => {
+    const toggle = el('input', { type: 'checkbox', role: 'switch', 'aria-label': `${r.device}: ${r.text}, on or off` });
+    toggle.checked = r.active;
+    toggle.addEventListener('change', async () => {
+      toggle.disabled = true;
+      const { data, error } = await sb.rpc('set_automation_active', { p_id: r.id, p_active: toggle.checked });
+      if (error || data.status !== 'ok') { toggle.checked = !toggle.checked; showMsg('app-msg', 'Could not change the automation.'); }
+      else showMsg('app-msg', `${r.device}: automation ${toggle.checked ? 'on' : 'paused'}.`, 'ok');
+      toggle.disabled = false;
+    });
+    const del = el('button', { class: 'btn link', type: 'button', 'aria-label': `Delete automation for ${r.device}` }, 'Delete');
+    del.addEventListener('click', async () => {
+      if (!window.confirm(`Delete this automation for ${r.device}?\n${r.text}`)) return;
+      const { data, error } = await sb.rpc('delete_automation', { p_id: r.id });
+      if (error || data.status !== 'deleted') return showMsg('app-msg', 'Could not delete the automation.');
+      showMsg('app-msg', 'Automation deleted.', 'ok');
+      loadAutomations();
+    });
+    const last = r.last_run_berlin
+      ? el('span', { class: ['failed', 'refused'].includes(r.last_status) ? 'bad' : (r.last_status === 'done' ? 'good' : '') },
+          `Last: ${r.last_run_berlin} · ${r.last_result || (r.last_status === 'running' ? 'running…' : r.last_status || '')}`)
+      : el('span', {}, 'Not run yet');
+    const saving = r.saving_up_to_eur_month > 0 ? ` · saves up to ${eur.format(r.saving_up_to_eur_month)}/month` : '';
+    return el('div', { class: 'rule' },
+      el('div', {}, el('span', { class: 'what' }, r.device), el('span', { class: 'muted' }, ' · ' + r.text)),
+      el('label', { class: 'switch', title: 'On or paused' }, toggle, el('span')),
+      del,
+      el('div', { class: 'meta' }, last, saving));
+  }));
+}
+
+async function saveSetting(patch, input) {
+  input.disabled = true;
+  const { data, error } = await sb.from('settings').update(patch).eq('id', 1).select('id');
+  if (error || !data || !data.length) { input.checked = !input.checked; showMsg('app-msg', 'Could not save the setting.'); }
+  else showMsg('app-msg', 'Saved.', 'ok');
+  input.disabled = false;
+}
+$('auto-paused').addEventListener('change', (e) => saveSetting({ automations_paused: e.target.checked }, e.target));
+$('auto-notify').addEventListener('change', (e) => saveSetting({ automation_notify: e.target.checked }, e.target));
+
+function fillRuleDevices() {
+  const type = $('r-type').value;
+  const keep = $('r-device').value;
+  const devs = Object.values(devicesById).filter((d) => canSwitch(d) && (type !== 'standby' || d.source === 'shelly'));
+  $('r-device').replaceChildren(...devs.map((d) => el('option', { value: d.id }, d.name)));
+  if (devs.some((d) => d.id === keep)) $('r-device').value = keep;
+}
+
+function syncRuleForm() {
+  const type = $('r-type').value;
+  const dev = devicesById[$('r-device').value];
+  document.querySelectorAll('.r-schedule').forEach((x) => x.classList.toggle('hidden', type !== 'schedule'));
+  document.querySelectorAll('.r-standby').forEach((x) => x.classList.toggle('hidden', type !== 'standby'));
+  const onOpt = $('r-action').querySelector('option[value="on"]');
+  const offOnly = !!(dev && dev.never_auto_on);
+  if (onOpt) { onOpt.disabled = offOnly; onOpt.textContent = offOnly ? 'On (not allowed for this device)' : (onOpt.dataset.t || (onOpt.dataset.t = onOpt.textContent)); }
+  if (offOnly && $('r-action').value === 'on') $('r-action').value = 'off';
+  $('r-only-box').classList.toggle('hidden', type !== 'schedule' || $('r-action').value !== 'off' || !dev || dev.source !== 'shelly');
+  $('rule-result').textContent = offOnly ? `${dev.name} may be switched off automatically, but never on.` : '';
+  $('rule-result').className = 'test-result';
+}
+
+function openRuleForm() {
+  const devs = Object.values(devicesById).filter(canSwitch);
+  if (!devs.length) return showMsg('app-msg', 'No device is switchable yet. Turn on "Switchable" in Devices first.');
+  fillRuleDevices();
+  $('r-days').replaceChildren(...DAY_NAMES.map((n, i) => {
+    const cb = el('input', { type: 'checkbox', value: String(i + 1) }); cb.checked = true;
+    return el('label', {}, cb, n);
+  }));
+  $('rule-form').classList.remove('hidden');
+  syncRuleForm();
+  $('r-device').focus();
+}
+
+$('btn-add-rule').addEventListener('click', openRuleForm);
+$('btn-cancel-rule').addEventListener('click', () => { pendingHabitKey = null; $('rule-form').classList.add('hidden'); });
+$('r-type').addEventListener('change', () => { fillRuleDevices(); syncRuleForm(); });
+['r-action', 'r-device'].forEach((id) => $(id).addEventListener('change', syncRuleForm));
+
+$('btn-save-rule').addEventListener('click', async () => {
+  const res = $('rule-result');
+  const dev = devicesById[$('r-device').value];
+  const type = $('r-type').value;
+  const fail = (m) => { res.textContent = m; res.className = 'test-result bad'; };
+  if (!dev) return fail('Choose a device.');
+  const args = { p_device: dev.id, p_type: type };
+  if (type === 'schedule') {
+    args.p_action = $('r-action').value;
+    if (!$('r-time').value) return fail('Choose a time.');
+    args.p_at_time = $('r-time').value;
+    args.p_weekdays = [...$('r-days').querySelectorAll('input:checked')].map((x) => Number(x.value));
+    if (!args.p_weekdays.length) return fail('Choose at least one day.');
+    if (!$('r-only-box').classList.contains('hidden') && $('r-only').checked) {
+      const w = toNumber($('r-only-w').value);
+      if (!(w >= 1 && w <= 3000)) return fail('Standby level: 1 to 3000 W.');
+      args.p_only_if_below_w = w;
+    }
+    if (args.p_action === 'on' && !window.confirm(`Switch ${dev.name} ON automatically at ${args.p_at_time}?\nOnly do this if it is safe when nobody is at home (no heaters, ovens or irons).`)) return;
+  } else {
+    args.p_action = 'off';
+    args.p_standby_below_w = toNumber($('r-below').value);
+    args.p_standby_minutes = parseInt($('r-minutes').value, 10);
+    if (!(args.p_standby_below_w >= 0.5 && args.p_standby_below_w <= 200)) return fail('Standby level: 0.5 to 200 W.');
+    if (!(args.p_standby_minutes >= 2 && args.p_standby_minutes <= 240)) return fail('Minutes: 2 to 240.');
+    if (!!$('r-from').value !== !!$('r-to').value) return fail('Give both times of the window, or none.');
+    if ($('r-from').value) { args.p_from_time = $('r-from').value; args.p_to_time = $('r-to').value; }
+  }
+  if (dev.confirm_switch && !window.confirm(`${dev.name} normally asks before switching.\nLet this automation switch it without asking?`)) return;
+  $('btn-save-rule').disabled = true;
+  const { data, error } = await sb.rpc('add_automation', args);
+  $('btn-save-rule').disabled = false;
+  if (error) return fail(error.message);
+  if (data.status !== 'added') return fail(data.message || 'Not saved.');
+  $('rule-form').classList.add('hidden');
+  showMsg('app-msg', data.message, 'ok');
+  loadAutomations();
+  if (pendingHabitKey) { const k = pendingHabitKey; pendingHabitKey = null; await sb.rpc('dismiss_habit_suggestion', { p_key: k }); loadLearning(); }
+});
+
+async function saveDeviceSetting(dev, patch) {
+  const { data, error } = await sb.from('devices').update(patch).eq('id', dev.id).select('id');
+  if (error || !data || !data.length) {
+    showMsg('app-msg', `Could not save for ${dev.name}: ${error ? error.message : 'no permission'}`);
+    return false;
+  }
+  Object.assign(dev, patch);
+  showMsg('app-msg', `Saved for ${dev.name}.`, 'ok');
+  return true;
+}
+
+// Postcode -> city (zippopotam.us) + providers/tariffs (Supabase)
+$('s-plz').addEventListener('input', async (e) => {
+  const plz = e.target.value.replace(/\D/g, '').slice(0, 5);
+  e.target.value = plz;
+  if (plz.length !== 5) return;
+  lookupCity(plz);
+  try { await loadTariffs(plz, null); } catch (err) { showMsg('app-msg', 'Could not load tariffs. ' + err.message); }
+});
+
+async function lookupCity(plz) {
+  setText('s-city-hint', 'Looking up city…');
+  try {
+    const r = await fetch(`https://api.zippopotam.us/de/${plz}`);
+    if (!r.ok) throw new Error();
+    const j = await r.json();
+    const place = j.places?.[0];
+    if (place) {
+      $('s-city').value = place['place name'];
+      setText('s-city-hint', `${place['place name']}, ${place.state}`);
+    }
+  } catch {
+    setText('s-city-hint', 'Postcode not found – please type your city.');
+  }
+}
+
+async function loadTariffs(plz, selectedId) {
+  tariffData = await rpc('get_tariffs_for_postcode', { p_postcode: plz }) || [];
+  const ps = $('s-provider');
+  ps.replaceChildren(el('option', { value: '' }, 'Choose your provider…'),
+    ...tariffData.map((p) => el('option', { value: p.provider_id }, p.provider)));
+  ps.disabled = false;
+
+  const priced = tariffData.flatMap((p) => p.tariffs.map((t) => ({ ...t, provider: p.provider })));
+  const real = tariffData.filter((p) => !p.is_other);
+  if (!real.length) {
+    setText('s-tariff-hint', `No tariff data for ${plz} yet. Choose "Other" and enter your contract prices.`);
+  } else {
+    const cheapest = priced.filter((t) => t.type !== 'dynamic').sort((a, b) => a.price_per_kwh_eur - b.price_per_kwh_eur)[0];
+    setText('s-tariff-hint', cheapest
+      ? `${real.length} providers for ${plz}. Lowest fixed energy price: ${cheapest.provider} – ${cheapest.name}, ${num(cheapest.price_per_kwh_eur * 100, 2)} ct/kWh (check its base fee).`
+      : `${real.length} providers for ${plz}.`);
+  }
+
+  // preselect the provider that contains the current tariff
+  const owner = selectedId ? tariffData.find((p) => p.tariffs.some((t) => t.id === selectedId)) : null;
+  ps.value = owner ? owner.provider_id : '';
+  fillTariffs(owner ? selectedId : null);
+}
+
+function tariffLabel(t) {
+  const price = `${num(t.price_per_kwh_eur * 100, 2)} ct/kWh`;
+  const base = Number(t.base_fee_month_eur) > 0 ? `${eur.format(t.base_fee_month_eur)}/month` : 'base fee not listed';
+  const dyn = t.type === 'dynamic' ? ' · dynamic, price varies' : '';
+  return `${t.name} – ${price} · ${base}${dyn}`;
+}
+
+function fillTariffs(selectedId) {
+  const ts = $('s-tariff');
+  const p = tariffData.find((x) => x.provider_id === $('s-provider').value);
+  if (!p) { ts.replaceChildren(); ts.disabled = true; $('s-manual').classList.add('hidden'); return; }
+  const opts = p.tariffs.map((t) => el('option', { value: String(t.id) }, tariffLabel(t)));
+  if (p.is_other) opts.push(el('option', { value: 'new' }, '+ Enter my tariff manually'));
+  ts.replaceChildren(...opts);
+  ts.disabled = false;
+  ts.value = selectedId ? String(selectedId) : (opts[0]?.value || '');
+  $('s-manual').classList.toggle('hidden', ts.value !== 'new');
+}
+
+$('s-provider').addEventListener('change', () => fillTariffs(null));
+$('s-tariff').addEventListener('change', () => $('s-manual').classList.toggle('hidden', $('s-tariff').value !== 'new'));
+
+const toNumber = (s) => { const n = parseFloat(String(s).replace(',', '.')); return isNaN(n) ? null : n; };
+
+$('btn-save').addEventListener('click', async () => {
+  hideMsg('app-msg');
+  const plz = $('s-plz').value.trim();
+  const budgetRaw = $('s-budget').value.trim();
+  const budget = budgetRaw === '' ? null : toNumber(budgetRaw);
+  const annualRaw = $('s-annual').value.trim();
+  const annualKwh = annualRaw === '' ? null : toNumber(annualRaw);
+  if (plz && !/^\d{5}$/.test(plz)) return showMsg('app-msg', 'The postcode needs 5 digits.');
+  if (budgetRaw !== '' && (budget === null || budget < 0)) return showMsg('app-msg', 'The budget must be a number.');
+  if (annualRaw !== '' && (annualKwh === null || annualKwh < 100 || annualKwh > 50000)) return showMsg('app-msg', 'Yearly consumption should be in kWh, e.g. 1800.');
+
+  let tariffId = null;
+  const tv = $('s-tariff').value;
+  $('btn-save').disabled = true;
+  try {
+    if (tv === 'new') {
+      const prov = $('m-provider').value.trim(), name = $('m-tariff').value.trim();
+      const ct = toNumber($('m-price').value), year = toNumber($('m-base').value);
+      if (!prov || !name) throw new Error('Please enter provider and tariff name.');
+      if (ct === null || ct <= 0 || ct > 200) throw new Error('Energy price should be in ct/kWh, e.g. 33.58.');
+      if (year === null || year < 0 || year > 1000) throw new Error('Base fee should be in € per year, e.g. 114.24.');
+      const { data, error } = await sb.from('tariffs').insert({
+        provider_id: 'other', name: `${prov} – ${name}`, tariff_type: 'fixed',
+        price_per_kwh_eur: Math.round(ct * 100) / 10000, base_fee_month_eur: Math.round((year / 12) * 100) / 100,
+        postcode: plz || null, postcode_prefix: plz || null,
+        source: 'Entered by user on setup page', created_by_user: true
+      }).select('id').single();
+      if (error) throw new Error('Saving tariff: ' + error.message);
+      tariffId = data.id;
+    } else if (tv) {
+      tariffId = Number(tv);
+    }
+
+    const update = {
+      user_name: $('s-name').value.trim() || null,
+      language: $('s-lang').value,
+      postcode: plz || null,
+      city: $('s-city').value.trim() || null,
+      monthly_budget_eur: budget,
+      annual_kwh: annualKwh
+    };
+    if (tariffId) update.selected_tariff_id = tariffId;
+
+    const { data, error } = await sb.from('settings').update(update).eq('id', 1).select('id');
+    if (error) throw new Error('Saving settings: ' + error.message);
+    if (!data || !data.length) throw new Error('Settings were not saved (no permission). Check the "auth update settings" policy.');
+
+    showMsg('app-msg', 'Saved. The agent uses the new settings from the next question.', 'ok');
+    if (plz) await loadTariffs(plz, tariffId || settings?.selected_tariff_id);
+    await loadBase();
+  } catch (e) {
+    showMsg('app-msg', e.message);
+  } finally {
+    $('btn-save').disabled = false;
+  }
+});
+
+/* ===================== START ===================== */
+if (SUPABASE_KEY.startsWith('PASTE_')) {
+  document.body.prepend(el('div', { class: 'banner error', style: 'margin:16px' },
+    'Setup needed: paste your Supabase publishable key into SUPABASE_KEY at the bottom of index.html.'));
+}
+initAuth();
+</script>
+</body>
+</html>

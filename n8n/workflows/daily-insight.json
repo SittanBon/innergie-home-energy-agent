@@ -1,0 +1,289 @@
+{
+  "name": "Daily insight",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 7,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "df94867f-b935-4296-bfb2-373bd6685ef9",
+      "name": "Every morning 07:30"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/insight_facts",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "id": "7119314d-2e23-4d9e-bbbc-71498280b5eb",
+      "name": "Calculate findings (Supabase)",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9b7cdbb7-d0f6-4bd5-aae4-cb5d14429d2c",
+              "leftValue": "={{ Array.isArray($json.candidates) && $json.candidates.length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "b20b5401-ed90-4bab-9092-664713a78840",
+      "name": "Anything to tell?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'gpt-5-mini',\n  reasoning_effort: 'low',\n  response_format: { type: 'json_object' },\n  messages: [\n    { role: 'system', content: [\n      'You write the daily energy insight for a home energy dashboard.',\n      'You get candidate findings. Their facts and numbers were calculated by code and are correct.',\n      'Pick the most useful finding as \"top\": prefer a finding with an action and the highest saving_eur_month; a budget problem (percent above 100) also counts as important.',\n      'Then pick 2 more, different findings.',\n      'For each: a title of at most 7 words and a text of at most 2 short sentences, friendly and concrete.',\n      'Use ONLY numbers that appear in that candidate\\'s facts or text, exactly as given. Never calculate or invent numbers.',\n      'Use device names exactly as given. Do not mention ids or field names.',\n      'Language: ' + ($json.language === 'de' ? 'German, informal du, decimal comma (2,60 €).' : 'English, decimal point (2.60 €).'),\n      'Answer only with JSON: {\"top\":{\"id\":\"\",\"title\":\"\",\"text\":\"\"},\"more\":[{\"id\":\"\",\"title\":\"\",\"text\":\"\"},{\"id\":\"\",\"title\":\"\",\"text\":\"\"}]}'\n    ].join('\\n') },\n    { role: 'user', content: JSON.stringify($json.candidates.map(c => ({ id: c.id, kind: c.kind, device: c.device, facts: c.facts, saving_eur_month: c.saving_eur_month, has_action: !!c.action, text: c.text }))) }\n  ]\n}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        -20
+      ],
+      "id": "fd726c1f-5669-4d7d-bbe8-7f90300b079b",
+      "name": "AI picks and words (OpenAI)",
+      "credentials": {
+        "openAiApi": {
+          "name": "OpenAi account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Code checks the AI: known ids only, and every number in its text must come from the facts.\nconst facts = $('Calculate findings (Supabase)').first().json;\nconst cands = Object.fromEntries((facts.candidates || []).map((c) => [c.id, c]));\nlet ai = {};\n// Works with the HTTP Request node and with the n8n OpenAI node (any output shape)\nconst r = $input.first().json || {};\nconst msg = Array.isArray(r.output) ? r.output.find((o) => o.type === 'message' || Array.isArray(o.content)) : null;\nconst raw = r.choices?.[0]?.message?.content ?? r.message?.content ?? msg?.content?.[0]?.text ?? r.output_text ?? r.content ?? r.text ?? r;\ntry { ai = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { ai = {}; }\n\nconst norm = (x) => String(x).replace(',', '.');\nfunction allowedNumbers(c) {\n  const set = new Set();\n  const add = (v) => {\n    if (v === null || v === undefined || isNaN(Number(v))) return;\n    const n = Number(v);\n    [n, Math.round(n), n.toFixed(1), n.toFixed(2)].forEach((f) => set.add(norm(String(Number(f)))));\n  };\n  Object.values(c.facts || {}).forEach(add);\n  add(c.saving_eur_month);\n  (String(c.text).match(/\\d+(?:[.,]\\d+)?/g) || []).forEach(add);\n  ['0', '6', '00', '30'].forEach((x) => set.add(x));   // 00:30, midnight-6:00, 30 minutes\n  return set;\n}\nfunction check(item) {\n  const c = item && cands[item.id];\n  if (!c) return null;\n  const ok = (s) => typeof s === 'string' && s.length > 0 && s.length < 400 &&\n    (s.match(/\\d+(?:[.,]\\d+)?/g) || []).every((n) => allowedNumbers(c).has(norm(String(Number(norm(n))))));\n  const fromAI = ok(item.title) && ok(item.text);\n  return { id: c.id, kind: c.kind, device: c.device, title: fromAI ? item.title : c.title, text: fromAI ? item.text : c.text,\n           saving_eur_month: c.saving_eur_month, action: c.action, checked: fromAI ? 'ai' : 'template' };\n}\n\nlet top = check(ai.top);\nlet more = (Array.isArray(ai.more) ? ai.more : []).map(check).filter(Boolean).filter((m) => !top || m.id !== top.id);\nif (!top) {   // AI failed: take the biggest saving, then the rest, from the templates\n  const sorted = Object.values(cands).sort((a, b) => (b.saving_eur_month || 0) - (a.saving_eur_month || 0));\n  top = check({ id: sorted[0].id });\n  more = sorted.slice(1, 3).map((c) => check({ id: c.id }));\n}\nmore = more.slice(0, 2);\nconst tips = [top, ...more];\nconst de = facts.language === 'de';\nconst fmt = (x) => de ? String(x.toFixed(2)).replace('.', ',') : x.toFixed(2);\nconst line = (t) => `• ${t.title}: ${t.text}`;\nconst telegram = (de ? '☀️ Dein Energie-Tipp für heute\\n\\n' : '☀️ Your energy insight for today\\n\\n')\n  + `${top.title}\\n${top.text}` + (top.saving_eur_month && !top.text.includes(fmt(top.saving_eur_month)) ? (de ? `\\nMögliche Ersparnis: bis zu ${fmt(top.saving_eur_month)} € im Monat.` : `\\nPossible saving: up to ${fmt(top.saving_eur_month)} € a month.`) : '')\n  + (more.length ? '\\n\\n' + (de ? 'Außerdem:\\n' : 'Also:\\n') + more.map(line).join('\\n') : '')\n  + (top.action ? (de ? '\\n\\nIm Dashboard kannst du das mit einem Klick einrichten.' : '\\n\\nYou can set this up with one click in the dashboard.') : '');\nreturn [{ json: { summary: `${top.title}: ${top.text}`, tips, telegram, chat_id: facts.chat_id, send: facts.telegram === true && !!facts.chat_id } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -20
+      ],
+      "id": "747d346d-3414-4a73-819e-64f4bc81ca5a",
+      "name": "Check numbers and build"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/save_insight",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_summary: $json.summary, p_tips: $json.tips }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        -120
+      ],
+      "id": "8da6de50-13f9-41e8-a4f0-e7a96f53b364",
+      "name": "Save insight (Supabase)",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c525b144-0927-4151-b9ec-9eba83974a4d",
+              "leftValue": "={{ $json.send === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        80
+      ],
+      "id": "b4b66e9f-2064-438e-8b1c-102ec49eb8e4",
+      "name": "Send on Telegram?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.telegram }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        80
+      ],
+      "id": "5b26b0d0-20a1-4508-af51-bb748010cabd",
+      "name": "Telegram insight",
+      "credentials": {
+        "telegramApi": {
+          "name": "HomeEnergyAgent bot"
+        }
+      },
+      "webhookId": "630e7fb2-a6fb-4f49-a5e7-c7f5e6ac7dbf"
+    }
+  ],
+  "connections": {
+    "Every morning 07:30": {
+      "main": [
+        [
+          {
+            "node": "Calculate findings (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate findings (Supabase)": {
+      "main": [
+        [
+          {
+            "node": "Anything to tell?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything to tell?": {
+      "main": [
+        [
+          {
+            "node": "AI picks and words (OpenAI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI picks and words (OpenAI)": {
+      "main": [
+        [
+          {
+            "node": "Check numbers and build",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check numbers and build": {
+      "main": [
+        [
+          {
+            "node": "Save insight (Supabase)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send on Telegram?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send on Telegram?": {
+      "main": [
+        [
+          {
+            "node": "Telegram insight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

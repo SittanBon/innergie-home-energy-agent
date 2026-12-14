@@ -1,0 +1,422 @@
+{
+  "name": "Automation runner",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b00d77ec-6e56-4697-9296-554a71290ebd",
+      "name": "Every 5 minutes"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/due_automations",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "id": "8a743ecc-376e-41c4-981c-0e1581fe5fbc",
+      "name": "Which rules are due? (Supabase)",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per rule that is due now (nothing due or \"Pause all\" on: stop here)\nconst d = $input.first().json;\nif (d.paused || !Array.isArray(d.actions) || d.actions.length === 0) return [];\nreturn d.actions.map((a) => ({ json: { ...a, notify: d.notify, chat_id: d.chat_id, language: d.language } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "db7ec675-deb8-4ece-bc02-a6d9131baa58",
+      "name": "One item per rule"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1605ee40-cd9c-42a5-bfb4-fea65077ab8b",
+              "leftValue": "={{ $json.kind === 'switch' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "3079de1e-cc06-41f9-961d-dd614ecf7cb5",
+      "name": "Switch or skip?"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "device": "={{ $json.device_id }}",
+            "action": "={{ $json.action }}",
+            "channel": "=automation",
+            "session_id": "={{ 'rule-' + $json.rule_id }}",
+            "user_message": "=",
+            "turn_id": "={{ $execution.id + '-' + $json.rule_id }}",
+            "ui_confirmed": "=true"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "device",
+              "displayName": "device",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_message",
+              "displayName": "user_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "turn_id",
+              "displayName": "turn_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "ui_confirmed",
+              "displayName": "ui_confirmed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        880,
+        -100
+      ],
+      "id": "df62e084-371c-4117-b76a-a1b10433a62b",
+      "name": "Switch via Tool – Switch Device"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pair each switch result with its rule, write the notice text\nconst rules = $('Switch or skip?').all(0);          // the rules that went to the switch tool, same order\nconst de = (l) => l === 'de';\nreturn $input.all().map((item, i) => {\n  const a = rules[i] ? rules[i].json : {};\n  const r = item.json || {};\n  const status = r.status || 'failed';\n  const opp = a.action === 'off' ? 'on' : 'off';\n  let notice = '';\n  let message = r.message_en || r.reason || r.message || '';\n  if (status === 'done') {\n    notice = de(a.language)\n      ? `🤖 ${a.device} wurde von deiner Automation ${a.action === 'off' ? 'ausgeschaltet' : 'eingeschaltet'} (${a.reason}).\\nRückgängig: „${a.device} ${opp === 'on' ? 'ein' : 'aus'}schalten“`\n      : `🤖 ${a.device} was switched ${a.action} by your automation (${a.reason}).\\nTo undo: switch ${a.device} ${opp}`;\n    message = `Switched ${a.action} (${a.reason})`;\n  } else if (status === 'no_change') {\n    message = `Already ${a.action}`;\n  } else {\n    notice = de(a.language)\n      ? `⚠️ Automation: ${a.device} konnte nicht geschaltet werden. ${message}`\n      : `⚠️ Automation: ${a.device} could not be switched ${a.action}. ${message}`;\n  }\n  return { json: { rule_id: a.rule_id, status, message, notice, notify: a.notify, chat_id: a.chat_id } };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -100
+      ],
+      "id": "2dc24f32-26f7-4f11-a9f4-94e3b20baa2a",
+      "name": "Result and notice"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-PROJECT-REF.supabase.co/rest/v1/rpc/finish_automation",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_rule_id: $json.rule_id, p_status: $json.status, p_message: $json.message }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        -220
+      ],
+      "id": "45befb2e-5eb0-43b8-99bf-4e5c7cb6172b",
+      "name": "Save result (Supabase)",
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// A rule was skipped (e.g. the computer is still running): tell the user once\nreturn $input.all().map((item) => {\n  const a = item.json;\n  const notice = a.language === 'de'\n    ? `⏭️ ${a.device} bleibt an: ${a.reason}. Die Automation hat es übersprungen.`\n    : `⏭️ ${a.device} stays on: ${a.reason}. The automation skipped it.`;\n  return { json: { rule_id: a.rule_id, notice, notify: a.notify, chat_id: a.chat_id } };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        120
+      ],
+      "id": "624bd1c1-403e-4a2a-b729-a5b0811edcb6",
+      "name": "Skip notice"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e97b0deb-a837-4b83-9abf-88d609d843b5",
+              "leftValue": "={{ $json.notify === true && !!$json.chat_id && !!$json.notice }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1340,
+        20
+      ],
+      "id": "3f2e502c-daa9-4df4-8982-2c1574a15121",
+      "name": "Send a notice?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.notice }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1560,
+        20
+      ],
+      "id": "355f28e7-6081-4595-9783-d21dcd52b2f6",
+      "name": "Telegram notice",
+      "credentials": {
+        "telegramApi": {
+          "name": "HomeEnergyAgent bot"
+        }
+      },
+      "webhookId": "409032e7-9f88-4362-890e-8ac496787578"
+    }
+  ],
+  "connections": {
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Which rules are due? (Supabase)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which rules are due? (Supabase)": {
+      "main": [
+        [
+          {
+            "node": "One item per rule",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per rule": {
+      "main": [
+        [
+          {
+            "node": "Switch or skip?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch or skip?": {
+      "main": [
+        [
+          {
+            "node": "Switch via Tool – Switch Device",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch via Tool – Switch Device": {
+      "main": [
+        [
+          {
+            "node": "Result and notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result and notice": {
+      "main": [
+        [
+          {
+            "node": "Save result (Supabase)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send a notice?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip notice": {
+      "main": [
+        [
+          {
+            "node": "Send a notice?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a notice?": {
+      "main": [
+        [
+          {
+            "node": "Telegram notice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
