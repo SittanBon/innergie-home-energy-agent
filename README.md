@@ -1,4 +1,7 @@
-<p align="center"><img src="app/brand/innergie-logo-primary.svg" alt="innergie by HAUS 08" width="280"></p>
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="app/brand/innergie-logo-reverse.svg">
+  <img src="app/brand/innergie-logo-primary.svg" alt="innergie by HAUS 08" width="280">
+</picture></p>
 
 <h3 align="center">An AI energy agent for your home.<br>It knows what every plug costs, plans flexible devices for green hours, and never acts without your approval.</h3>
 
